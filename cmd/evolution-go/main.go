@@ -22,6 +22,7 @@ import (
 	_ "modernc.org/sqlite"
 
 	call_handler "github.com/evolution-foundation/evolution-go/pkg/call/handler"
+	call_pilot "github.com/evolution-foundation/evolution-go/pkg/call/pilot"
 	call_service "github.com/evolution-foundation/evolution-go/pkg/call/service"
 	chat_handler "github.com/evolution-foundation/evolution-go/pkg/chat/handler"
 	chat_service "github.com/evolution-foundation/evolution-go/pkg/chat/service"
@@ -163,6 +164,7 @@ func setupRouter(db *gorm.DB, authDB *sql.DB, sqliteDB *sql.DB, config *config.C
 	messageRepository := message_repository.NewMessageRepository(db)
 	labelRepository := label_repository.NewLabelRepository(db)
 
+	callPilot := call_pilot.New(os.Getenv("MEOWCALLER_PILOT_INSTANCE_ID"))
 	whatsmeowService := whatsmeow_service.NewWhatsmeowService(
 		instanceRepository,
 		authDB,
@@ -179,6 +181,7 @@ func setupRouter(db *gorm.DB, authDB *sql.DB, sqliteDB *sql.DB, config *config.C
 		mediaStorage,
 		natsProducer,
 		loggerWrapper,
+		callPilot,
 	)
 	instanceService := instance_service.NewInstanceService(
 		instanceRepository,
@@ -229,8 +232,10 @@ func setupRouter(db *gorm.DB, authDB *sql.DB, sqliteDB *sql.DB, config *config.C
 	// web.whatsapp.com origin, gated only by an opaque ephemeral token).
 	passkey_handler.RegisterRoutes(r, whatsmeowService)
 
+	auth := auth_middleware.NewMiddleware(config, instanceService)
+	callPilot.RegisterRoutes(r, auth.Auth)
 	routes.NewRouter(
-		auth_middleware.NewMiddleware(config, instanceService),
+		auth,
 		instance_handler.NewInstanceHandler(instanceService, config),
 		user_handler.NewUserHandler(userService),
 		send_handler.NewSendHandler(sendMessageService),

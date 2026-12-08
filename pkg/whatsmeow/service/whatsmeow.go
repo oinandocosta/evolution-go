@@ -32,6 +32,7 @@ import (
 	"go.mau.fi/whatsmeow/types/events"
 	waLog "go.mau.fi/whatsmeow/util/log"
 
+	call_pilot "github.com/evolution-foundation/evolution-go/pkg/call/pilot"
 	"github.com/evolution-foundation/evolution-go/pkg/config"
 	producer_interfaces "github.com/evolution-foundation/evolution-go/pkg/events/interfaces"
 	instance_model "github.com/evolution-foundation/evolution-go/pkg/instance/model"
@@ -99,6 +100,7 @@ type whatsmeowService struct {
 	loggerWrapper      *logger_wrapper.LoggerManager
 	passkeyCeremony    *ceremony.Store
 	storeContainer     *storeContainerHolder
+	callPilot          *call_pilot.Pilot
 }
 
 type storeContainerHolder struct {
@@ -473,6 +475,13 @@ func (w whatsmeowService) StartClient(cd *ClientData) {
 	}
 	clientLog := waLog.Stdout("Client", minLevel, true)
 	client = whatsmeow.NewClient(deviceStore, clientLog)
+	if detach := w.callPilot.Attach(cd.Instance.Id, client); detach != nil {
+		defer detach()
+		stopSignal.Run(func() {
+			<-stopSignal.Done()
+			detach()
+		})
+	}
 
 	w.clientPointer.Set(cd.Instance.Id, client)
 
@@ -2829,6 +2838,7 @@ func NewWhatsmeowService(
 	mediaStorage storage_interfaces.MediaStorage,
 	natsProducer producer_interfaces.Producer,
 	loggerWrapper *logger_wrapper.LoggerManager,
+	callPilot *call_pilot.Pilot,
 ) WhatsmeowService {
 	// Inicializar PollService de forma segura
 	pollSvc := poll_service.NewPollService(authDB, loggerWrapper)
@@ -2855,6 +2865,7 @@ func NewWhatsmeowService(
 		loggerWrapper:      loggerWrapper,
 		passkeyCeremony:    ceremony.NewStore(),
 		storeContainer:     &storeContainerHolder{},
+		callPilot:          callPilot,
 	}
 }
 

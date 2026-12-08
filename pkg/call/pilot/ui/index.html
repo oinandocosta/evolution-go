@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Piloto de chamadas · Evolution GO</title>
+    <link rel="stylesheet" href="/call/pilot/ui/pilot.css">
+    <script src="/call/pilot/ui/pilot.js" defer></script>
+</head>
+<body>
+    <main>
+        <a class="manager" href="/manager">Evolution GO Manager</a>
+        <h1>Piloto de chamadas</h1>
+
+        <section class="panel" aria-label="Sessão de chamadas">
+            <p id="status" role="status">Conecte a instância de teste.</p>
+            <p id="error" role="alert" hidden></p>
+
+            <form id="connection">
+                <label for="apikey">Chave da instância de teste</label>
+                <div class="controls">
+                    <input id="apikey" type="password" required spellcheck="false">
+                    <button id="connect" type="submit">Conectar</button>
+                </div>
+            </form>
+
+            <div id="call-controls" hidden>
+                <p id="peer" hidden></p>
+                <form id="dial">
+                    <label for="number">Telefone com código do país</label>
+                    <div class="controls">
+                        <input id="number" type="tel" inputmode="tel" autocomplete="off" placeholder="+55…" required>
+                        <button id="dial-button" type="submit">Ligar</button>
+                    </div>
+                </form>
+                <div class="actions" id="call-actions" hidden>
+                    <button id="answer" type="button" hidden>Atender</button>
+                    <button id="reject" type="button" class="danger" hidden>Recusar</button>
+                    <button id="hangup" type="button" class="danger" hidden>Encerrar</button>
+                </div>
+                <dl id="audio-counts" hidden>
+                    <div><dt>Quadros enviados</dt><dd id="sent">0</dd></div>
+                    <div><dt>Quadros recebidos</dt><dd id="received">0</dd></div>
+                </dl>
+                <button id="disconnect" type="button" class="secondary">Desconectar painel</button>
+            </div>
+        </section>
+    </main>
+</body>
+</html>

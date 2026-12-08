@@ -1,0 +1,76 @@
+:root {
+    color-scheme: light dark;
+    font-family: Inter, system-ui, sans-serif;
+    color: light-dark(#171717, #fafafa);
+    background: light-dark(#fafafa, #171717);
+    --surface: light-dark(#fff, #222);
+    --line: light-dark(#dedede, #535353);
+    --muted: light-dark(#525252, #c9c9c9);
+    --primary: light-dark(#10734e, #68e8ae);
+    --on-primary: light-dark(#fff, #15352a);
+    --danger: light-dark(#a12626, #ffaaaa);
+    --danger-surface: light-dark(#fff3f2, #442526);
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+main {
+    width: min(100% - 2rem, 37rem);
+    margin: clamp(2rem, 8vh, 5rem) auto;
+}
+
+.manager { color: var(--primary); text-underline-offset: .2em; }
+h1 { margin: .7rem 0 1.25rem; font-size: clamp(1.65rem, 6vw, 2.25rem); letter-spacing: -.025em; }
+p { margin: 0; }
+#status { font-weight: 650; }
+#peer { color: var(--muted); overflow-wrap: anywhere; margin-bottom: .8rem; }
+
+.panel {
+    display: grid;
+    gap: 1rem;
+    padding: clamp(1rem, 5vw, 1.5rem);
+    border: 1px solid var(--line);
+    border-radius: .75rem;
+    background: var(--surface);
+}
+
+label { display: block; margin-bottom: .45rem; font-size: .9rem; font-weight: 600; }
+.controls, .actions { display: flex; gap: .6rem; }
+input, button {
+    min-height: 2.75rem;
+    border-radius: .5rem;
+    font: inherit;
+    padding: .5rem .8rem;
+    border: 1px solid transparent;
+}
+input {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: 100%;
+    border-color: var(--line);
+    background: var(--surface);
+    color: inherit;
+}
+input::placeholder { color: var(--muted); }
+button {
+    flex-shrink: 0;
+    background: var(--primary);
+    color: var(--on-primary);
+    font-weight: 650;
+    cursor: pointer;
+}
+button.danger, #error { color: var(--danger); background: var(--danger-surface); }
+button.secondary { background: var(--surface); color: inherit; border-color: var(--line); margin-top: 1rem; }
+button:hover:not(:disabled) { opacity: .87; }
+button:disabled { opacity: .55; cursor: default; }
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+#error { padding: .6rem .8rem; border-radius: .5rem; }
+dl { display: flex; flex-wrap: wrap; gap: .6rem 1.5rem; margin: .85rem 0 0; }
+dt { color: var(--muted); font-size: .85rem; }
+dd { margin: .2rem 0 0; font-variant-numeric: tabular-nums; font-weight: 600; }
+
+@media (max-width: 360px) {
+    .controls { flex-wrap: wrap; }
+    .controls button { width: 100%; }
+}
