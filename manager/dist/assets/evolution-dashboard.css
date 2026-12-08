@@ -72,12 +72,23 @@
 .evogo-card-body { padding: 1rem; }
 .evogo-metrics { display: grid; gap: 1.5rem; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .evogo-metrics > div { padding: 1rem; }
-.evogo-metrics dt { display: flex; align-items: center; gap: .625rem; font-size: .875rem; font-weight: 550; }
+.evogo-metrics dt { font-size: .875rem; font-weight: 550; }
+.evogo-metric-value {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    margin: .25rem 0;
+    font-size: 1.6rem;
+    font-weight: 650;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+}
 .evogo-metric-icon {
     display: grid;
     place-items: center;
-    width: 2.25rem;
-    height: 2.25rem;
+    width: 2rem;
+    height: 2rem;
     flex: none;
     border: 1px solid color-mix(in oklab, var(--evogo-metric-accent, var(--muted-foreground)) 24%, var(--sidebar-border));
     border-radius: var(--radius-md, 8px);
@@ -90,7 +101,6 @@
 .evogo-metric-unpaired { --evogo-metric-accent: color-mix(in oklab, var(--chart-5) 70%, var(--foreground)); }
 .dark .evogo-metric-online { --evogo-metric-accent: var(--primary); }
 .dark .evogo-metric-unpaired { --evogo-metric-accent: var(--chart-3); }
-.evogo-metrics dd:not(.evogo-note) { display: block; margin-top: .375rem; font-size: 1.6rem; font-weight: 650; font-variant-numeric: tabular-nums; }
 .evogo-note { overflow-wrap: anywhere; }
 .evogo-analytics { display: grid; gap: 1.5rem; grid-template-columns: minmax(0, 2fr) minmax(14rem, 1fr); }
 .evogo-input, .evogo-button {
@@ -213,7 +223,4 @@
     .evogo-card-body, .evogo-card-header, .evogo-metrics > div { padding: .75rem; }
     .evogo-page-actions, .evogo-actions { gap: .5rem; }
     .evogo-metrics dt { overflow-wrap: anywhere; }
-}
-@media (max-width: 420px) {
-    .evogo-metrics dt { flex-direction: column; align-items: flex-start; gap: .5rem; }
 }
