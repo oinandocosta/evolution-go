@@ -8,7 +8,7 @@ O histórico integra a tag oficial `0.7.3`. O fork já usava o Whatsmeow `540388
 
 Os builds nativos AMD64 e ARM64 passaram nos testes Go, no vet, no detector de corridas e em 43 testes de mídia por arquitetura. Em PostgreSQL descartável local, 64 inicializações reutilizaram o pool e a nc.1 abriu três sessões sintéticas no schema 16. A nc.6 voltou a ler a mesma amostra. A validação com contas reais segue pendente. [Execução nativa](https://github.com/oinandocosta/evolution-go/actions/runs/48092728604)
 
-A tag `nandocosta/evolution-go:0.7.3-nc.1` usa o índice `sha256:f31f32bb127b1cf1565c7e709353c8359a7ec04078679fc496242076ef72de8d`. A consulta anônima ao registro confirmou as duas variantes homologadas. [GitHub](https://github.com/oinandocosta/evolution-go/releases/tag/0.7.3-nc.1) · [Docker Hub](https://hub.docker.com/r/nandocosta/evolution-go/tags?name=0.7.3-nc.1)
+A tag `nandocosta/evolution-go:0.7.3-nc.1` usa o índice `sha256:f31f32bb127b1cf1565c7e709353c8359a7ec04078679fc496242076ef72de8d`. A tag `latest` aponta para o mesmo índice. A consulta anônima ao registro confirmou as duas variantes homologadas. [GitHub](https://github.com/oinandocosta/evolution-go/releases/tag/0.7.3-nc.1) · [Docker Hub](https://hub.docker.com/r/nandocosta/evolution-go/tags?name=0.7.3-nc.1)
 
 ## Publicada 0.7.2-nc.6
 
