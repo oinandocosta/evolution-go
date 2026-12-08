@@ -1,12 +1,14 @@
 # Evolution GO do nandocosta
 
-## Candidata 0.7.3-nc.1
+## Publicada 0.7.3-nc.1
 
 O histórico integra a tag oficial `0.7.3`. O fork já usava o Whatsmeow `54038813c47f`, o schema 16 e o pool PostgreSQL compartilhado. A integração traz o registro explícito do driver PostgreSQL, o prazo de 60 segundos para preparar o armazenamento de autenticação e o limite de uma conexão para o armazenamento SQLite. [Release oficial](https://github.com/evolution-foundation/evolution-go/releases/tag/0.7.3)
 
-`POST /user/block`, `POST /user/unblock` e `GET /user/blocklist` retornam `AddressingMode` e `Items`, incluindo as entradas inativas informadas pelo provedor. `DHash` e `JIDs` continuam disponíveis para os consumidores atuais. O manifesto registra a origem e a versão candidata. [Manifesto](RELEASE.json)
+`POST /user/block`, `POST /user/unblock` e `GET /user/blocklist` retornam `AddressingMode` e `Items`, incluindo as entradas inativas informadas pelo provedor. `DHash` e `JIDs` continuam disponíveis para os consumidores atuais. O manifesto registra a origem e a versão. [Manifesto](RELEASE.json)
 
-O build local AMD64 passou na suíte Go, no vet, no detector de corridas e nos 43 testes de mídia na imagem final. Em PostgreSQL descartável, 64 inicializações reutilizaram o pool e a candidata abriu três sessões sintéticas no schema 16. A nc.6 voltou a ler a mesma amostra. Os pacotes de configuração, usuário e Whatsmeow também passaram sob emulação ARM64. A execução ARM64 nativa da candidata e os testes com contas reais continuam pendentes.
+Os builds nativos AMD64 e ARM64 passaram nos testes Go, no vet, no detector de corridas e em 43 testes de mídia por arquitetura. Em PostgreSQL descartável local, 64 inicializações reutilizaram o pool e a nc.1 abriu três sessões sintéticas no schema 16. A nc.6 voltou a ler a mesma amostra. A validação com contas reais segue pendente. [Execução nativa](https://github.com/oinandocosta/evolution-go/actions/runs/48092728604)
+
+A tag `nandocosta/evolution-go:0.7.3-nc.1` usa o índice `sha256:f31f32bb127b1cf1565c7e709353c8359a7ec04078679fc496242076ef72de8d`. A consulta anônima ao registro confirmou as duas variantes homologadas. [GitHub](https://github.com/oinandocosta/evolution-go/releases/tag/0.7.3-nc.1) · [Docker Hub](https://hub.docker.com/r/nandocosta/evolution-go/tags?name=0.7.3-nc.1)
 
 ## Publicada 0.7.2-nc.6
 
