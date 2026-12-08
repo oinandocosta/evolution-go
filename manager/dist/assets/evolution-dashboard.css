@@ -1,0 +1,194 @@
+.evogo-manager-credit {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    min-height: 2.75rem;
+    margin-block-start: .5rem;
+    padding: .25rem .375rem;
+    border-radius: var(--radius-md, 8px);
+    color: var(--sidebar-foreground);
+}
+.evogo-manager-credit:hover { background: var(--sidebar-accent); }
+.evogo-manager-credit:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.evogo-manager-credit-icon {
+    display: grid;
+    place-items: center;
+    flex: 0 0 1.75rem;
+    height: 1.75rem;
+    border: 1px solid var(--sidebar-border);
+    border-radius: var(--radius-md, 8px);
+}
+.evogo-manager-credit-icon svg { width: 1rem; height: 1rem; }
+.evogo-manager-credit-text { display: grid; gap: .125rem; min-width: 0; color: var(--muted-foreground); font-size: .6875rem; line-height: 1.2; }
+.evogo-manager-credit-text strong { color: var(--sidebar-foreground); font-size: .8125rem; font-weight: 600; }
+.evogo-manager-credit:hover strong { text-decoration: underline; text-underline-offset: 2px; }
+
+@media (min-width: 48rem) {
+    #root .evogo-mobile-documentation { display: none; }
+}
+
+[data-evogo-manager-content] {
+    --evogo-chart-connected: var(--primary);
+    --evogo-chart-registered: color-mix(in srgb, var(--muted-foreground) 55%, var(--sidebar));
+    --evogo-chart-outgoing: var(--muted-foreground);
+    min-width: 0;
+}
+[data-evogo-manager-content] [hidden] { display: none !important; }
+[data-evogo-manager-content] svg:not(.evogo-symbols) {
+    width: 1rem;
+    height: 1rem;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.85;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.evogo-symbols { position: absolute; }
+.evogo-card-header, .evogo-actions { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; min-width: 0; }
+.evogo-card-header { justify-content: space-between; }
+.evogo-page-actions { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; flex-shrink: 0; }
+.evogo-page-actions time { font-variant-numeric: tabular-nums; }
+.evogo-page-header h1:focus { outline: none; }
+.evogo-card {
+    min-width: 0;
+    border: 1px solid var(--sidebar-border);
+    border-radius: var(--radius-xl, 14px);
+    background: var(--sidebar);
+    color: var(--sidebar-foreground);
+}
+.evogo-card-header { padding: 1rem; border-bottom: 1px solid var(--sidebar-border); }
+.evogo-card-header h2 { display: flex; align-items: center; gap: .5rem; font-size: 1rem; font-weight: 600; }
+.evogo-card-header h2 svg { color: var(--primary); }
+.evogo-card-header p, .evogo-note, .evogo-empty, .evogo-guide, .evogo-call-metrics dt { color: var(--muted-foreground); font-size: .875rem; }
+.evogo-card-header p { margin-top: .125rem; }
+.evogo-card-body { padding: 1rem; }
+.evogo-metrics { display: grid; gap: 1.5rem; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.evogo-metrics > div { padding: 1rem; }
+.evogo-metrics dt { display: flex; align-items: center; justify-content: space-between; gap: .5rem; font-size: .875rem; font-weight: 500; }
+.evogo-metrics svg { color: var(--muted-foreground); }
+.evogo-metrics svg.evogo-online { color: var(--primary); }
+.evogo-metrics dd:not(.evogo-note) { display: block; margin-top: .375rem; font-size: 1.6rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.evogo-note { overflow-wrap: anywhere; }
+.evogo-analytics { display: grid; gap: 1.5rem; grid-template-columns: minmax(0, 2fr) minmax(14rem, 1fr); }
+.evogo-input, .evogo-button {
+    color: var(--foreground);
+    background: var(--sidebar);
+    border: 1px solid var(--sidebar-border);
+    border-radius: var(--radius-md, 8px);
+    min-height: 2.25rem;
+    padding: .375rem .75rem;
+    font-size: .875rem;
+}
+.evogo-button { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; font-weight: 500; cursor: pointer; white-space: nowrap; }
+.evogo-button:hover:not(:disabled) { background: var(--sidebar-accent); }
+.evogo-button:disabled { opacity: .5; cursor: default; }
+[data-evogo-manager-content] :is(a, button, input, select, pre):focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+#root select:not([multiple], [size]) {
+    appearance: none;
+    cursor: pointer;
+    padding-inline-end: 2.25rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888888' stroke-width='1.85' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-position: right .75rem center;
+    background-repeat: no-repeat;
+    background-size: 1rem;
+}
+#root select:dir(rtl):not([multiple], [size]) { background-position: left .75rem center; }
+@media (forced-colors: active) {
+    #root select:not([multiple], [size]) { appearance: auto; background-image: none; padding-inline-end: .75rem; }
+}
+.evogo-empty { padding: 1rem 0; }
+.evogo-legend { display: flex; flex-wrap: wrap; column-gap: 1rem; row-gap: .375rem; color: var(--muted-foreground); font-size: .75rem; }
+.evogo-legend span, .evogo-call-directions dt { display: inline-flex; align-items: center; gap: .375rem; }
+.evogo-legend span::before, .evogo-call-directions dt::before { content: ""; flex: 0 0 .625rem; height: .625rem; border-radius: 2px; background: var(--evogo-chart-connected); }
+.evogo-legend span:nth-child(2)::before { background: var(--evogo-chart-registered); }
+.evogo-legend span:last-child::before { height: 0; border-top: 2px dashed var(--muted-foreground); background: none; }
+.evogo-plot {
+    --plot-height: 9rem;
+    --plot-label-height: 1.5rem;
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: .625rem;
+    margin-block-start: 1rem;
+    font-variant-numeric: tabular-nums;
+}
+.evogo-scale { display: flex; height: var(--plot-height); flex-direction: column; justify-content: space-between; text-align: right; color: var(--muted-foreground); font-size: .6875rem; line-height: 1rem; }
+.evogo-scale span:first-child { margin-block-start: -.5rem; }
+.evogo-scale span:last-child { margin-block-end: -.5rem; }
+.evogo-columns { display: grid; position: relative; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .1875rem; }
+.evogo-gridlines { height: var(--plot-height); position: absolute; inset: 0 0 auto; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; }
+.evogo-gridlines i { border-top: 1px solid var(--sidebar-border); }
+.evogo-column { position: relative; display: grid; grid-template: var(--plot-height) var(--plot-label-height) / minmax(0, 1fr); min-width: 0; border-radius: var(--radius-sm, 4px); cursor: pointer; }
+.evogo-column:is(:hover, [aria-pressed="true"]) { background: color-mix(in srgb, var(--sidebar-accent) 48%, transparent); }
+.evogo-column[aria-pressed="true"] .evogo-bar-label { color: var(--foreground); }
+.evogo-bar { display: flex; align-items: end; align-self: end; justify-self: center; width: min(72%, 2.4rem); border-radius: 4px 4px 0 0; background: var(--evogo-chart-registered); }
+.evogo-bar > i { width: 100%; border-radius: 3px 3px 0 0; background: var(--evogo-chart-connected); }
+.evogo-bar.is-gap { height: 0; border-top: 2px dashed var(--muted-foreground); border-radius: 0; background: none; }
+.evogo-bar-label { justify-self: center; white-space: nowrap; padding-block-start: .375rem; color: var(--muted-foreground); font-size: .6875rem; }
+.evogo-chart-detail {
+    margin-block-start: .625rem;
+    padding: .5rem .625rem;
+    border-radius: var(--radius-md, 8px);
+    background: var(--background);
+    color: var(--muted-foreground);
+    font-size: .75rem;
+    font-variant-numeric: tabular-nums;
+}
+.evogo-call-distribution { display: flex; align-items: center; flex-wrap: wrap; gap: .875rem 1rem; }
+.evogo-call-ring {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    place-content: center;
+    width: 7rem;
+    aspect-ratio: 1;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: var(--sidebar-border);
+    text-align: center;
+}
+.evogo-call-ring.has-calls { background: conic-gradient(var(--evogo-chart-connected) var(--received-share), var(--evogo-chart-outgoing) 0); }
+.evogo-call-ring::before { content: ""; position: absolute; inset: .625rem; z-index: -1; border-radius: inherit; background: var(--sidebar); }
+.evogo-call-ring span, .evogo-call-status { color: var(--muted-foreground); font-size: .75rem; }
+.evogo-call-status { margin-block-start: .75rem; }
+.evogo-call-total { font-size: 1.5rem; font-weight: 650; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.evogo-call-directions { flex: 1 1 7.5rem; min-width: 0; }
+.evogo-call-directions div { display: flex; justify-content: space-between; gap: .5rem; padding: .375rem 0; font-size: .875rem; }
+.evogo-call-directions div + div { border-top: 1px solid var(--sidebar-border); }
+.evogo-call-directions div + div dt::before { background: var(--evogo-chart-outgoing); }
+.evogo-call-directions dd { font-weight: 600; font-variant-numeric: tabular-nums; }
+.evogo-call-metrics { margin-top: .875rem; border-top: 1px solid var(--sidebar-border); font-variant-numeric: tabular-nums; }
+.evogo-call-metrics div { display: flex; justify-content: space-between; gap: .5rem; border-bottom: 1px solid var(--sidebar-border); padding: .325rem 0; }
+.evogo-call-metrics div:last-child { border-bottom: 0; }
+.evogo-call-metrics dd { font-size: .875rem; font-weight: 600; white-space: nowrap; }
+.evogo-search { position: relative; width: min(100%, 28rem); }
+.evogo-search .evogo-input { width: 100%; padding-left: 2.15rem; }
+.evogo-search svg { position: absolute; top: .625rem; left: .625rem; color: var(--muted-foreground); pointer-events: none; }
+.evogo-table-wrapper { overflow-x: auto; margin-top: .75rem; }
+.evogo-table-wrapper table { width: 100%; border-collapse: collapse; font-size: .875rem; }
+.evogo-table-wrapper th, .evogo-table-wrapper td { text-align: left; border-bottom: 1px solid var(--sidebar-border); padding: .65rem .5rem; }
+.evogo-table-wrapper tbody tr:last-child td { border-bottom: 0; }
+.evogo-table-wrapper th { color: var(--muted-foreground); font-size: .75rem; font-weight: 500; }
+.evogo-table-wrapper td { min-width: 7rem; }
+.evogo-table-wrapper a, .evogo-guide a { font-weight: 500; color: var(--foreground); }
+.evogo-table-wrapper a:hover, .evogo-guide a { text-decoration: underline; text-underline-offset: 3px; }
+.evogo-guide { max-width: 80ch; }
+.evogo-guide h3 { color: var(--foreground); font-weight: 600; }
+.evogo-guide h3:not(:first-child) { margin-top: 1.25rem; }
+.evogo-guide ol { list-style: decimal; padding-left: 1.15rem; }
+.evogo-guide li + li, .evogo-guide :is(p, ol, dl, pre):not(:first-child) { margin-top: .5rem; }
+.evogo-guide code { color: var(--foreground); overflow-wrap: anywhere; }
+.evogo-guide pre { max-width: 100%; overflow: auto; padding: .875rem; border: 1px solid var(--sidebar-border); border-radius: var(--radius-md, 8px); background: var(--background); }
+.evogo-guide pre code { overflow-wrap: normal; }
+.evogo-guide-commands div { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); gap: .5rem; padding: .375rem 0; border-bottom: 1px solid var(--sidebar-border); }
+
+@media (max-width: 960px) {
+    .evogo-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .evogo-analytics { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+    .evogo-metrics, .evogo-analytics { gap: .75rem; }
+    .evogo-card-body, .evogo-card-header, .evogo-metrics > div { padding: .75rem; }
+    .evogo-page-actions, .evogo-actions { gap: .5rem; }
+    .evogo-metrics dt { overflow-wrap: anywhere; }
+}

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Chamadas do atendimento</title>
+</head>
+<body>
+<main>
+    <h1>Chamadas do atendimento</h1>
+    <p id="status" role="status">Conectando à instância</p>
+    <p id="contact" hidden></p>
+    <p id="issue" role="alert" hidden></p>
+    <form id="dial">
+        <label>Telefone com DDI <input id="number" type="tel" autocomplete="off" required></label>
+        <button id="call" disabled>Ligar</button>
+    </form>
+    <button id="answer" type="button" hidden>Atender</button>
+    <button id="reject" type="button" hidden>Recusar</button>
+    <button id="hangup" type="button" hidden>Desligar</button>
+    <button id="mute" type="button" aria-pressed="false" disabled>Mutar</button>
+    <label>Microfone <select id="input"><option value="">Padrão do sistema</option></select></label>
+</main>
+<script type="module">
+    import { connectCallController } from "/voip/ui/call-controller.mjs";
+
+    const text = { idle: "Disponível", calling: "Ligando", ringing: "Chamando", connecting: "Conectando áudio", active: "Em chamada", ended: "Chamada encerrada" };
+    const form = document.getElementById("dial");
+    const call = document.getElementById("call");
+    const answer = document.getElementById("answer");
+    const reject = document.getElementById("reject");
+    const hangup = document.getElementById("hangup");
+    const mute = document.getElementById("mute");
+    const input = document.getElementById("input");
+    const status = document.getElementById("status");
+    const contact = document.getElementById("contact");
+    const issue = document.getElementById("issue");
+    const params = new URLSearchParams(location.search);
+    const instanceId = params.get("instanceId");
+    const signal = new AbortController();
+
+    function showIssue(message = "") {
+        issue.hidden = !message;
+        issue.textContent = message;
+    }
+
+    function render(state) {
+        const ringing = state.phase === "ringing" && state.direction === "incoming";
+        const active = ["calling", "ringing", "connecting", "active"].includes(state.phase);
+        const busy = state.phase === "idle" && !state.available;
+        status.textContent = !state.ready ? "Instância indisponível" : ringing ? "Chamada recebida" : busy ? "Instância em uso" : text[state.phase];
+        contact.textContent = [state.contact?.name, state.number, state.connectedAt && `${state.durationSeconds} s`].filter(Boolean).join(" · ");
+        contact.hidden = !contact.textContent;
+        call.disabled = !state.available;
+        answer.hidden = reject.hidden = !ringing;
+        hangup.hidden = !active || ringing;
+        mute.disabled = !active;
+    }
+
+    try {
+        if (!instanceId) throw new Error("Selecione uma instância do WhatsApp.");
+        const connection = await connectCallController({
+            url: `/voip/socket?${new URLSearchParams({ instanceId })}`,
+            instanceId,
+            signal: signal.signal,
+            onState: render,
+            onError: showIssue,
+            onClose: () => render({ phase: "idle", ready: false }),
+        });
+        window.addEventListener("pagehide", () => signal.abort(), { once: true });
+
+        async function run(action) {
+            showIssue();
+            try {
+                await action();
+                const devices = await connection.inputs();
+                input.replaceChildren(new Option("Padrão do sistema", ""), ...devices.map((device, index) => new Option(device.label || `Microfone ${index + 1}`, device.deviceId)));
+                input.value = connection.input;
+            } catch (error) {
+                showIssue(error.message);
+            }
+        }
+
+        form.addEventListener("submit", (event) => {
+            event.preventDefault();
+            void run(() => connection.dial(document.getElementById("number").value));
+        });
+        answer.onclick = () => void run(() => connection.answer());
+        reject.onclick = () => connection.reject();
+        hangup.onclick = () => connection.hangup();
+        mute.onclick = () => {
+            connection.mute(!connection.muted);
+            mute.setAttribute("aria-pressed", String(connection.muted));
+            mute.textContent = connection.muted ? "Reativar microfone" : "Mutar";
+        };
+        input.onchange = () => void run(() => connection.selectInput(input.value));
+    } catch (error) {
+        render({ phase: "idle", ready: false });
+        showIssue(error.message);
+    }
+</script>
+</body>
+</html>

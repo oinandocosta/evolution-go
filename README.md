@@ -2,18 +2,30 @@
 
 Este fork reúne correções da comunidade e adaptações próprias sobre a [Evolution GO original](https://github.com/evolution-foundation/evolution-go), preservando atribuição, avisos legais e ativação. Não é uma versão oficial da Evolution Foundation.
 
-**`nandocosta/evolution-go:latest` está disponível para Linux AMD64 e ARM64.** O Docker seleciona a variante compatível com o host. A tag fixa `0.7.2-nc.6` permanece AMD64; `0.7.2-nc.6-arm64` identifica a variante ARM64 e `0.7.2-nc.6-multiarch` conserva o índice aprovado das duas arquiteturas.
+**`nandocosta/evolution-go:0.7.3-nc.1` está disponível para Linux AMD64 e ARM64.** A tag versionada reúne os dois builds nativos homologados. [Release do fork](https://github.com/oinandocosta/evolution-go/releases/tag/0.7.3-nc.1) O Docker seleciona a variante compatível com o host. A tag fixa `0.7.2-nc.6` permanece AMD64; `0.7.2-nc.6-arm64` identifica a variante ARM64 e `0.7.2-nc.6-multiarch` conserva o índice aprovado das duas arquiteturas.
 
-A variante ARM64 passou nos testes Go, vet, race e 43 testes de runtime em runner ARM64 nativo. A publicação reutilizou o manifest AMD64 já validado. Consulte a [execução nativa](https://github.com/oinandocosta/evolution-go/actions/runs/41948461407) e o [registro do artefato](nandocosta/evidence/arm64/artifact.json) para identidades e limites.
+Na publicação anterior da nc.6, a variante ARM64 passou nos testes Go, vet, race e 43 testes de runtime em runner ARM64 nativo. A publicação reutilizou o manifest AMD64 já validado. Consulte a [execução nativa](https://github.com/oinandocosta/evolution-go/actions/runs/41948461407) e o [registro do artefato](nandocosta/evidence/arm64/artifact.json) para identidades e limites.
 
 - [Imagem e tags no Docker Hub](https://hub.docker.com/r/nandocosta/evolution-go/tags).
 - [Notas da distribuição e atualização da imagem](nandocosta/README.md).
 - [Todas as alterações, PRs de origem, testes e limites](nandocosta/TRANSPARENCIA.md).
 - [Preparação e validação ARM64](nandocosta/ARM64.md).
 - [Como incorporar futuras atualizações oficiais](nandocosta/TRANSPARENCIA.md#como-incorporar-futuras-atualizações-oficiais).
-- [Candidata 0.7.3-nc.1](nandocosta/README.md#candidata-073-nc1).
+- [Release 0.7.3-nc.1](nandocosta/README.md#publicada-073-nc1).
 
 Atualizar uma tag no Docker Hub não altera containers em execução. Ao aplicar uma nova imagem, preserve as configurações, bancos, volumes e credenciais existentes e confira a retomada das sessões. Os comandos e links abaixo pertencem à documentação original; para o estado e as diferenças deste fork, consulte os documentos acima.
+
+### Chamadas de voz pelo WhatsApp
+
+O código do piloto integra a biblioteca MeowCaller ao cliente Whatsmeow da instância já pareada. O discador do Manager permite ligar, atender, recusar e desligar, com áudio bidirecional, estado da chamada, contato, duração e controles de microfone. Cada instância habilitada controla uma chamada por vez. [MeowCaller](https://github.com/purpshell/meowcaller)
+
+Sistemas externos podem usar o discador flutuante ou montar sua própria interface JavaScript com a API de chamadas e o áudio por WebSocket. O gateway encaminha ofertas ao operador indicado pelo aplicativo integrado. [Guia do piloto](nandocosta/MEOWCALLER-PILOT.md) · [Integração e API](docs/wiki/guias-api/api-call.md) · [Discador para sistemas externos](docs/wiki/guias-api/discador-externo.md)
+
+No Manager, o Dashboard mostra o estado das instâncias, métricas de chamadas e relatórios com exportação CSV. O API Tester e o Swagger documentam as rotas HTTP. [Dashboard e relatórios](docs/wiki/guias-api/api-dashboard.md)
+
+### Créditos
+
+O fork é mantido por Nando Costa. O projeto original é da Evolution Foundation e a integração de voz usa a biblioteca MeowCaller, mantida por purpshell e colaboradores. [Nando Costa](https://nandocosta.com.br) · [Evolution GO original](https://github.com/evolution-foundation/evolution-go) · [MeowCaller](https://github.com/purpshell/meowcaller)
 
 ## Documentação original da Evolution Foundation
 

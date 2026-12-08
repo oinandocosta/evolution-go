@@ -1,6 +1,7 @@
 package message_handler
 
 import (
+	"errors"
 	"net/http"
 
 	instance_model "github.com/evolution-foundation/evolution-go/pkg/instance/model"
@@ -308,7 +309,7 @@ func (m *messageHandler) GetMessageStatus(ctx *gin.Context) {
 
 // DeleteMessageEveryone delete a message for everyone
 // @Summary Delete a message for everyone
-// @Description Delete a message for everyone
+// @Description Delete a message for everyone. Group administrators can supply the original sender's participant JID.
 // @Tags Message
 // @Accept json
 // @Produce json
@@ -326,7 +327,7 @@ func (m *messageHandler) DeleteMessageEveryone(ctx *gin.Context) {
 		return
 	}
 
-	var data *message_service.MessageStruct
+	var data message_service.MessageStruct
 	err := ctx.ShouldBindBodyWithJSON(&data)
 	if err != nil {
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -343,7 +344,11 @@ func (m *messageHandler) DeleteMessageEveryone(ctx *gin.Context) {
 		return
 	}
 
-	msgId, ts, err := m.messageService.DeleteMessageEveryone(data, instance)
+	msgId, ts, err := m.messageService.DeleteMessageEveryone(&data, instance)
+	if errors.Is(err, message_service.ErrInvalidRevokeParticipant) {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
 	if err != nil {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return

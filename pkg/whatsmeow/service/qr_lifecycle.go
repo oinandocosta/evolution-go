@@ -140,6 +140,12 @@ func (state *qrLifecycle) barrier(action func()) {
 	}
 }
 
+func (state *qrLifecycle) isPaired() bool {
+	state.mu.Lock()
+	defer state.mu.Unlock()
+	return state.paired
+}
+
 func (mycli *MyClient) currentQRGeneration() bool {
 	if mycli.stopSignal == nil || mycli.killChannel == nil {
 		return false

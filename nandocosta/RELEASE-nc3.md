@@ -17,7 +17,7 @@ Os commits exatos estÃ£o em [RELEASE.json](RELEASE.json); patches de origem em
 
 ## Mensagens editadas
 
-O receptor existente em `api-agente` jÃ¡ trata `IsEdit` atualizando a mensagem original em transaÃ§Ã£o, por `protocolMessage.key.ID`, e extrai o novo texto de `protocolMessage.editedMessage`. O novo produtor fornece esse contrato quando consegue descriptografar. Se nÃ£o houver o segredo original ou o conteÃºdo for invÃ¡lido, sinaliza `decryptFailed` e conserva o envelope; nÃ£o inventa texto. Os dois testes existentes do consumidor passaram com SQLite exclusivamente em memÃ³ria, HTTP/fila simulados (24 asserÃ§Ãµes); nenhum arquivo PHP foi alterado.
+O consumidor PHP avaliado jÃ¡ trata `IsEdit` atualizando a mensagem original em transaÃ§Ã£o, por `protocolMessage.key.ID`, e extrai o novo texto de `protocolMessage.editedMessage`. O novo produtor fornece esse contrato quando consegue descriptografar. Se nÃ£o houver o segredo original ou o conteÃºdo for invÃ¡lido, sinaliza `decryptFailed` e conserva o envelope; nÃ£o inventa texto. Os dois testes existentes do consumidor passaram com SQLite exclusivamente em memÃ³ria, HTTP/fila simulados (24 asserÃ§Ãµes); nenhum arquivo PHP foi alterado.
 
 A classificaÃ§Ã£o de revogaÃ§Ã£o do PR 122 tambÃ©m foi preservada. O consumidor PHP ainda nÃ£o possui tratamento especÃ­fico de `IsRevoke`; esta release nÃ£o implementa exclusÃ£o de mensagens no CRM.
 

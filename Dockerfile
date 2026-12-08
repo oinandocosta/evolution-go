@@ -17,7 +17,7 @@ RUN go mod download
 FROM dependencies AS verification
 COPY . .
 RUN go test ./... -count=1 && go vet ./...
-RUN go test -race ./pkg/runtimestate ./pkg/events/websocket ./pkg/events/webhook ./pkg/instance/handler ./pkg/instance/repository ./pkg/whatsmeow/service ./pkg/instance/service ./pkg/chat/service ./pkg/sendMessage/service ./pkg/utils ./pkg/user/service ./pkg/user/handler ./pkg/call/pilot -count=1
+RUN go test -race ./pkg/runtimestate ./pkg/events/websocket ./pkg/events/webhook ./pkg/events/nats ./pkg/instance/handler ./pkg/instance/repository ./pkg/whatsmeow/service ./pkg/instance/service ./pkg/chat/service ./pkg/sendMessage/service ./pkg/utils ./pkg/user/service ./pkg/user/handler ./pkg/call/pilot ./pkg/call/gateway ./pkg/dashboard -count=1
 ENTRYPOINT ["go", "test"]
 CMD ["./pkg/whatsmeow/service", "-run", "TestHandshakeVersion|TestAuthStore", "-count=1", "-v", "-timeout", "90s"]
 

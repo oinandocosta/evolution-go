@@ -7,9 +7,12 @@ import (
 	"errors"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
+	instance_model "github.com/evolution-foundation/evolution-go/pkg/instance/model"
 	"github.com/purpshell/meowcaller"
+	"github.com/rs/zerolog"
 	"go.mau.fi/whatsmeow"
 	"go.mau.fi/whatsmeow/types"
 )
@@ -17,16 +20,18 @@ import (
 const ticketLifetime = 30 * time.Second
 
 var (
-	errOtherInstance = errors.New("O piloto está disponível apenas na instância de teste configurada.")
+	errOtherInstance = errors.New("O piloto está disponível apenas nas instâncias de teste configuradas.")
 	errOffline       = errors.New("Conecte a instância de teste ao WhatsApp e tente novamente.")
 	errConsoleInUse  = errors.New("Feche a outra aba de chamadas antes de conectar.")
+	ErrUnpaired      = errors.New("Pareie o WhatsApp desta instância antes de ativar chamadas.")
 )
 
-// Pilot attaches calls to the existing WhatsApp client for one opt-in test instance.
+// Pilot attaches calls to the existing WhatsApp clients of the opted-in instances.
 type Pilot struct {
-	instanceID string
-	mu         sync.Mutex
-	binding    *binding
+	allowed  map[string]struct{}
+	mu       sync.Mutex
+	bindings map[string]*binding
+	report   func(CallReport)
 }
 
 type voiceCall interface {
@@ -40,41 +45,118 @@ type voiceCall interface {
 	Receive(meowcaller.AudioSink)
 }
 
-// The pilot mutex guards the binding, ticket and console slot. Each call is
+type outgoingCall struct {
+	voiceCall
+	ringing  func(string) bool
+	accepted atomic.Bool
+}
+
+func (c *outgoingCall) State() meowcaller.CallPhase {
+	phase := c.voiceCall.State()
+	switch phase {
+	case meowcaller.CallPhaseCalling, meowcaller.CallPhaseRinging, meowcaller.CallPhaseConnecting:
+		// The SDK can begin preparing the relay before the other phone answers.
+		if c.accepted.Load() {
+			return meowcaller.CallPhaseConnecting
+		}
+		if phase == meowcaller.CallPhaseRinging || (c.ringing != nil && c.ringing(c.ID())) {
+			return meowcaller.CallPhaseRinging
+		}
+		return meowcaller.CallPhaseCalling
+	default:
+		return phase
+	}
+}
+
+// The pilot mutex guards the bindings, tickets and console slots. Each call is
 // managed by its console's event loop.
 type binding struct {
+	instanceID  string
 	ctx         context.Context
 	cancel      context.CancelFunc
 	ready       func() bool
 	dial        func(context.Context, string) (voiceCall, error)
+	peerNumber  func(context.Context, types.JID) string
 	ticket      string
 	ticketUntil time.Time
 	console     *console
 }
 
-func New(instanceID string) *Pilot {
-	instanceID = strings.TrimSpace(instanceID)
-	if instanceID == "" {
-		return nil
+// New takes a comma-separated list of instance IDs. A single ID keeps the legacy behavior.
+func New(instanceIDs string) *Pilot {
+	allowed := make(map[string]struct{})
+	for _, entry := range strings.Split(instanceIDs, ",") {
+		if id := strings.TrimSpace(entry); id != "" {
+			allowed[id] = struct{}{}
+		}
 	}
-	return &Pilot{instanceID: instanceID}
+	return &Pilot{allowed: allowed, bindings: make(map[string]*binding)}
+}
+
+func (p *Pilot) Enabled(instance *instance_model.Instance) bool {
+	if p == nil || instance == nil {
+		return false
+	}
+	_, allowed := p.allowed[instance.Id]
+	return allowed || instance.VoIPEnabled
+}
+
+func (p *Pilot) SetCallReporter(report func(CallReport)) {
+	if p == nil {
+		return
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.report = report
 }
 
 // Attach must run before the WhatsApp receive loop starts. The returned
 // cleanup closes the console for this client generation.
-func (p *Pilot) Attach(instanceID string, wa *whatsmeow.Client) func() {
-	if p == nil || instanceID != p.instanceID {
+func (p *Pilot) Attach(instance *instance_model.Instance, wa *whatsmeow.Client) func() {
+	if !p.Enabled(instance) || wa == nil {
 		return nil
 	}
+	instanceID := instance.Id
 
 	ctx, cancel := context.WithCancel(context.Background())
-	caller := meowcaller.NewClient(wa)
+	callLogger := wa.Log.Sub("MeowCallerPilot")
+	sdkLogger := zerolog.New(pilotCallLog{callLogger}).Level(zerolog.InfoLevel)
+	caller := meowcaller.NewClient(wa, meowcaller.WithLogger(sdkLogger))
+	detachSignaling := attachCallerSignaling(ctx, wa)
+	var ringing func(string) bool
+	if log, ok := wa.Log.(pilotWhatsAppLog); ok {
+		ringing = log.caller.isRinging
+	}
 	session := &binding{
-		ctx:    ctx,
-		cancel: cancel,
-		ready:  func() bool { return wa.IsConnected() && wa.IsLoggedIn() },
+		instanceID: instanceID,
+		ctx:        ctx,
+		cancel:     cancel,
+		ready:      func() bool { return wa.IsConnected() && wa.IsLoggedIn() },
+		peerNumber: func(ctx context.Context, jid types.JID) string {
+			if jid.Server == types.HiddenUserServer && wa.Store.LIDs != nil {
+				if phone, err := wa.Store.LIDs.GetPNForLID(ctx, jid.ToNonAD()); err == nil {
+					jid = phone
+				}
+			}
+			if jid.Server == types.DefaultUserServer && phoneNumber.MatchString(jid.User) {
+				return "+" + jid.User
+			}
+			return ""
+		},
 		dial: func(ctx context.Context, number string) (voiceCall, error) {
-			return caller.Call(ctx, number)
+			target, err := resolveCallRecipient(ctx, number, wa.IsOnWhatsApp)
+			if err != nil {
+				callLogger.Warnf("Outgoing call recipient lookup did not resolve")
+				return nil, err
+			}
+			call, err := caller.Call(ctx, target.String())
+			if err != nil {
+				callLogger.Warnf("Outgoing call offer failed")
+				return nil, err
+			}
+			outgoing := &outgoingCall{voiceCall: call, ringing: ringing}
+			call.OnPeerAccept(func() { outgoing.accepted.Store(true) })
+			return outgoing, nil
 		},
 	}
 	caller.OnIncomingCall(func(call *meowcaller.Call) {
@@ -85,8 +167,8 @@ func (p *Pilot) Attach(instanceID string, wa *whatsmeow.Client) func() {
 	})
 
 	p.mu.Lock()
-	previous := p.binding
-	p.binding = session
+	previous := p.bindings[instanceID]
+	p.bindings[instanceID] = session
 	p.mu.Unlock()
 	if previous != nil {
 		previous.cancel()
@@ -94,11 +176,12 @@ func (p *Pilot) Attach(instanceID string, wa *whatsmeow.Client) func() {
 
 	return func() {
 		cancel()
+		detachSignaling()
 		caller.OnIncomingCall(nil)
 		p.mu.Lock()
 		defer p.mu.Unlock()
-		if p.binding == session {
-			p.binding = nil
+		if p.bindings[instanceID] == session {
+			delete(p.bindings, instanceID)
 		}
 	}
 }
@@ -106,7 +189,7 @@ func (p *Pilot) Attach(instanceID string, wa *whatsmeow.Client) func() {
 func (p *Pilot) offer(session *binding, call voiceCall) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if p.binding != session || session.console == nil || session.ctx.Err() != nil {
+	if p.bindings[session.instanceID] != session || session.console == nil || session.ctx.Err() != nil {
 		return
 	}
 	// Keep the Whatsmeow event handler independent of the browser's speed.
@@ -116,13 +199,13 @@ func (p *Pilot) offer(session *binding, call voiceCall) {
 	}
 }
 
-func (p *Pilot) issueTicket(instanceID string) (string, error) {
+func (p *Pilot) issueTicket(instance *instance_model.Instance) (string, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if instanceID != p.instanceID {
+	if !p.Enabled(instance) {
 		return "", errOtherInstance
 	}
-	session := p.binding
+	session := p.bindings[instance.Id]
 	if session == nil || session.ctx.Err() != nil || !session.ready() {
 		return "", errOffline
 	}
@@ -135,23 +218,29 @@ func (p *Pilot) issueTicket(instanceID string) (string, error) {
 }
 
 func (p *Pilot) claim(ticket string) (*binding, *console) {
+	if ticket == "" {
+		return nil, nil
+	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	session := p.binding
-	if session == nil || session.ctx.Err() != nil || !session.ready() || session.console != nil {
-		return nil, nil
+	now := time.Now()
+	for _, session := range p.bindings {
+		if session.ticket == "" || !now.Before(session.ticketUntil) || session.console != nil ||
+			subtle.ConstantTimeCompare([]byte(session.ticket), []byte(ticket)) != 1 ||
+			session.ctx.Err() != nil || !session.ready() {
+			continue
+		}
+		session.ticket = ""
+		operator := &console{
+			ctx:        session.ctx,
+			instanceID: session.instanceID,
+			dial:       session.dial,
+			peerNumber: session.peerNumber,
+			offers:     make(chan voiceCall, 1),
+			report:     p.report,
+		}
+		session.console = operator
+		return session, operator
 	}
-	if session.ticket == "" || time.Now().After(session.ticketUntil) ||
-		subtle.ConstantTimeCompare([]byte(session.ticket), []byte(ticket)) != 1 {
-		return nil, nil
-	}
-
-	session.ticket = ""
-	operator := &console{
-		ctx:    session.ctx,
-		dial:   session.dial,
-		offers: make(chan voiceCall, 1),
-	}
-	session.console = operator
-	return session, operator
+	return nil, nil
 }

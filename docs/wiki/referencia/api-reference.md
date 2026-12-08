@@ -154,11 +154,20 @@ http://localhost:4000
 
 ---
 
-### Chamadas (1 endpoint)
+### Chamadas (3 operações)
 
 - `POST /call/reject` - Rejeitar chamada recebida
+- `POST /call/pilot/ticket` - Emitir ticket de acesso do piloto
+- `GET /call/pilot/socket` - Abrir a sessão WebSocket de voz e controle
 
 **Documentação completa:** [API de Chamadas](../guias-api/api-call.md)
+
+### Dashboard (2 endpoints)
+
+- `GET /dashboard/api/overview` - Consultar conexões e canais das instâncias
+- `GET /dashboard/api/history?range=7d` - Consultar histórico de operação e chamadas
+
+[API e relatórios do dashboard](../guias-api/api-dashboard.md)
 
 ---
 
@@ -167,6 +176,7 @@ http://localhost:4000
 ### Documentação Interativa
 
 - **Swagger UI**: http://localhost:4000/swagger/index.html (quando servidor estiver rodando)
+- **Manager** em `/manager/api-tester` para executar os endpoints HTTP e em `/manager/documentacao` para acessar a [documentação VoIP](../guias-api/api-call.md)
 - Teste endpoints diretamente no navegador
 - Visualize payloads de request/response
 - Documentação completa com exemplos
@@ -178,7 +188,5 @@ http://localhost:4000
 - [Sistema de Eventos](../recursos-avancados/events-system.md)
 
 ---
-
-**Total de endpoints disponíveis: 79**
 
 **Documentação Evolution GO v1.0**

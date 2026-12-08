@@ -906,8 +906,17 @@ Deleta uma mensagem para todos (revoke).
 |-------|------|-------------|-----------|
 | `chat` | string | ✅ Sim | JID do chat |
 | `messageId` | string | ✅ Sim | ID da mensagem a deletar |
+| `participant` | string | ❌ Não | JID do autor original, no formato `@s.whatsapp.net` ou `@lid`, para exclusão por um administrador de grupo |
 
-**Nota**: Só é possível deletar mensagens enviadas por você. O WhatsApp tem limite de tempo para deletar mensagens (geralmente até 1 hora).
+Omita `participant` ao excluir uma mensagem da própria conta. Para excluir a mensagem de outro membro, informe o JID do grupo em `chat` e o JID do autor em `participant`. O WhatsApp aplica as permissões de administrador e o prazo de exclusão. A API retorna HTTP 400 se `participant` for inválido ou usado em um chat individual.
+
+```json
+{
+  "chat": "120363000000000000@g.us",
+  "messageId": "3EB0C5A277F7F9B6C599",
+  "participant": "15550100002@s.whatsapp.net"
+}
+```
 
 **Resposta de Sucesso (200)**:
 ```json

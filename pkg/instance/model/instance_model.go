@@ -29,6 +29,7 @@ type Instance struct {
 	Proxy            string    `json:"proxy"`
 	ClientName       string    `json:"client_name"`
 	CreatedAt        time.Time `json:"createdAt" gorm:"autoCreateTime"`
+	VoIPEnabled      bool      `json:"-" gorm:"column:voip_enabled;default:false"`
 
 	// Advanced Settings
 	AlwaysOnline  bool   `json:"alwaysOnline" gorm:"default:false"`

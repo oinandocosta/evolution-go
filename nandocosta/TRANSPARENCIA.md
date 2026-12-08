@@ -238,7 +238,7 @@ As mudanças de imagem preservam a intenção de reutilizar configuração, banc
 
 `CONNECT_ON_STARTUP` é configuração operacional já existente, não nova funcionalidade do fork. Quando true, retoma registros com `connected=true`, filtrando por `CLIENT_NAME` quando definido; não é uma varredura indiscriminada de todas as contas pareadas. O uso de true no ambiente observado foi decisão de operação. O exemplo de imagem não deve sobrescrever outras configurações ao atualizar.
 
-As correções Laravel/PHP do Evolve Agentes — leitura de `data.url`, download/armazenamento privado, aproveitamento de ID de foto, intervalo de nova consulta, preservação/limpeza de arquivos e UI de Mensagem original — pertencem a outro repositório. Não estão no executável ou console desta imagem. Testes PHP e sua UI não são evidência de teste Go nem devem ser apresentados como recurso nativo da distribuição.
+A validação da API de fotos incluiu um consumidor PHP separado. Ele usa `data.url`, mantém os arquivos em armazenamento privado e controla as novas consultas. As evidências de cada release registram separadamente os testes do consumidor e do servidor Go.
 
 ## Como incorporar futuras atualizações oficiais
 

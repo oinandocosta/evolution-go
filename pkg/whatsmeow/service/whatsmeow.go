@@ -57,6 +57,8 @@ type WhatsmeowService interface {
 	StartInstanceContext(ctx context.Context, instanceId string) error
 	IsCurrentClient(instanceId string, client *whatsmeow.Client) bool
 	ReconnectClient(instanceId string) error
+	CallInstance(ctx context.Context, instanceId string) (*instance_model.Instance, error)
+	EnableCallInstance(ctx context.Context, instanceId string) (*instance_model.Instance, error)
 	ClearInstanceCache(instanceId string, token string) error
 	CallWebhook(instance *instance_model.Instance, queueName string, jsonData []byte)
 	SendToGlobalQueues(event string, jsonData []byte, userId string)
@@ -110,6 +112,7 @@ type storeContainerHolder struct {
 
 type MyClient struct {
 	service            WhatsmeowService
+	reconnectOnDrop    func(*MyClient) error
 	WAClient           *whatsmeow.Client
 	eventHandlerID     uint32
 	userID             string
@@ -188,6 +191,24 @@ type ProxyConfig struct {
 func (w whatsmeowService) ReconnectClient(instanceId string) error {
 	unlock := w.killChannel.LockKey(instanceId)
 	defer unlock()
+	return w.reconnectClientLocked(instanceId)
+}
+
+func (w whatsmeowService) reconnectDisconnectedClient(mycli *MyClient) error {
+	id := mycli.userID
+	unlock := w.killChannel.LockKey(id)
+	defer unlock()
+
+	// Leave QR expiration and retries with the pairing lifecycle. Check the
+	// generation under the lifecycle lock before acting on the queued event.
+	if !mycli.qrState.isPaired() || !w.IsCurrentClient(id, mycli.WAClient) || mycli.WAClient.IsConnected() {
+		return nil
+	}
+	w.loggerWrapper.GetLogger(id).LogInfo("[%s] Disconnected detected, restarting instance", id)
+	return w.reconnectClientLocked(id)
+}
+
+func (w whatsmeowService) reconnectClientLocked(instanceId string) error {
 	w.loggerWrapper.GetLogger(instanceId).LogInfo("[%s] Starting reconnection process - simulating restart", instanceId)
 
 	// Passo 1: Limpar conexão existente se houver
@@ -474,8 +495,8 @@ func (w whatsmeowService) StartClient(cd *ClientData) {
 		minLevel = "INFO" // Nível mínimo para garantir que logs INFO apareçam
 	}
 	clientLog := waLog.Stdout("Client", minLevel, true)
-	client = whatsmeow.NewClient(deviceStore, clientLog)
-	if detach := w.callPilot.Attach(cd.Instance.Id, client); detach != nil {
+	client = whatsmeow.NewClient(deviceStore, w.callPilot.WhatsAppLogger(cd.Instance, clientLog))
+	if detach := w.callPilot.Attach(cd.Instance, client); detach != nil {
 		defer detach()
 		stopSignal.Run(func() {
 			<-stopSignal.Done()
@@ -537,6 +558,7 @@ func (w whatsmeowService) StartClient(cd *ClientData) {
 
 	mycli = &MyClient{
 		service:            &w,
+		reconnectOnDrop:    w.reconnectDisconnectedClient,
 		Instance:           cd.Instance,
 		WAClient:           client,
 		eventHandlerID:     1,
@@ -1930,11 +1952,8 @@ func (mycli *MyClient) myEventHandler(rawEvt interface{}) {
 			mycli.loggerWrapper.GetLogger(mycli.userID).LogError("[%s] Error updating instance: %s", mycli.Instance.Id, err)
 		}
 	case *events.Disconnected:
-		// Intentional teardown must not schedule a second, stale reconnection.
-		select {
-		case <-mycli.stopSignal.Done():
+		if !mycli.currentQRGeneration() || mycli.WAClient.IsConnected() {
 			return
-		default:
 		}
 		doWebhook = true
 		postMap["event"] = "Disconnected"
@@ -1950,13 +1969,11 @@ func (mycli *MyClient) myEventHandler(rawEvt interface{}) {
 			mycli.loggerWrapper.GetLogger(mycli.userID).LogError("[%s] Error updating instance: %s", mycli.Instance.Id, err)
 		}
 
-		// Trigger instance restart via websocket-capable service (non-blocking)
-		go func(instanceID string) {
-			mycli.loggerWrapper.GetLogger(instanceID).LogInfo("[%s] Disconnected detected, restarting instance", instanceID)
-			if err := mycli.service.ReconnectClient(instanceID); err != nil {
-				mycli.loggerWrapper.GetLogger(instanceID).LogError("[%s] Failed to restart instance: %v", instanceID, err)
+		go func() {
+			if err := mycli.reconnectOnDrop(mycli); err != nil {
+				mycli.loggerWrapper.GetLogger(mycli.userID).LogError("[%s] Failed to restart instance: %v", mycli.userID, err)
 			}
-		}(mycli.userID)
+		}()
 	case *events.LabelEdit:
 		doWebhook = true
 		postMap["event"] = "LabelEdit"

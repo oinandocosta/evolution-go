@@ -5,10 +5,205 @@
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Evolution GO Manager</title>
-    <script type="module" crossorigin src="/assets/index-B7iM18f_.js"></script>
+    <script type="module" crossorigin src="/assets/index-B7iM18f_.js?v=voip-navigation"></script>
     <link rel="stylesheet" crossorigin href="/assets/index-B6NZfWVh.css">
+    <link rel="stylesheet" href="/assets/evolution-dashboard.css?v=dashboard-charts">
+    <link rel="stylesheet" href="/call/pilot/ui/dialer.css">
+    <script src="/assets/evolution-dashboard.js?v=dashboard-charts" defer></script>
+    <script type="module" src="/assets/evolution-calls.js?v=instance-connect"></script>
   </head>
   <body>
     <div id="root"></div>
+    <template id="evolution-manager-credit-template">
+      <a class="evogo-manager-credit" data-evogo-credit href="https://github.com/oinandocosta/evolution-go" target="_blank" rel="noopener noreferrer" aria-label="Versão aprimorada por Nando Costa, repositório do Evolution GO no GitHub">
+        <span class="evogo-manager-credit-icon" aria-hidden="true">
+          <svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.54-.17.54-.38l-.01-1.49c-2.23.49-2.7-.95-2.7-.95-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.81.06 1.23.83 1.23.83.72 1.23 1.89.88 2.35.67.07-.52.28-.88.51-1.08-1.78-.2-3.65-.89-3.65-3.96 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.64 7.64 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.08-1.87 3.76-3.66 3.96.29.25.54.73.54 1.48l-.01 2.21c0 .21.15.46.55.38A8.01 8.01 0 0 0 8 0Z"/></svg>
+        </span>
+        <span class="evogo-manager-credit-text"><span>Versão aprimorada por</span><strong>Nando Costa</strong></span>
+      </a>
+    </template>
+    <template id="evolution-dashboard-template">
+      <div data-evogo-manager-content>
+        <svg class="evogo-symbols" aria-hidden="true" width="0" height="0">
+          <symbol id="evogo-icon-phone" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></symbol>
+          <symbol id="evogo-icon-online" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-5"/></symbol>
+          <symbol id="evogo-icon-offline" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 12h6"/></symbol>
+          <symbol id="evogo-icon-pair" viewBox="0 0 24 24"><path d="M4 9V5a1 1 0 0 1 1-1h4m6 0h4a1 1 0 0 1 1 1v4m0 6v4a1 1 0 0 1-1 1h-4m-6 0H5a1 1 0 0 1-1-1v-4"/><path d="M8 12h8"/></symbol>
+          <symbol id="evogo-icon-chart" viewBox="0 0 24 24"><path d="M3 3v18h18M8 16v-3m5 3V8m5 8v-6"/></symbol>
+          <symbol id="evogo-icon-call" viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 18 18 0 0 1-8-2.9 18 18 0 0 1-5.8-5.8 18 18 0 0 1-2.9-8A2 2 0 0 1 5.1 3h3a2 2 0 0 1 2 1.7l.4 2.8a2 2 0 0 1-.6 2.1L8.6 11a14 14 0 0 0 4.4 4.4l1.4-1.3a2 2 0 0 1 2.1-.6l2.8.4a2 2 0 0 1 2.7 3z"/></symbol>
+          <symbol id="evogo-icon-book" viewBox="0 0 24 24"><path d="M12 6v15M3 4h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5v15h-5a4 4 0 0 0-4 2 4 4 0 0 0-4-2H3z"/></symbol>
+          <symbol id="evogo-icon-refresh" viewBox="0 0 24 24"><path d="M20 7a9 9 0 0 0-15-2L2 8m0-5v5h5m-3 9a9 9 0 0 0 15 2l3-3m0 5v-5h-5"/></symbol>
+          <symbol id="evogo-icon-download" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/></symbol>
+          <symbol id="evogo-icon-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></symbol>
+        </svg>
+
+        <div data-evogo-dashboard class="space-y-6">
+          <header class="evogo-page-header flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+            <div class="flex-1">
+              <h1 class="text-2xl font-bold tracking-tight text-sidebar-foreground mb-2 dark:text-gray-200">Dashboard</h1>
+              <p class="text-sm text-sidebar-foreground/70 dark:text-gray-400">Acompanhe suas instâncias e chamadas.</p>
+            </div>
+            <div class="evogo-page-actions">
+              <time data-field="timestamp" class="text-xs text-muted-foreground" hidden></time>
+              <button type="button" class="evogo-button" data-field="refresh"><svg aria-hidden="true"><use href="#evogo-icon-refresh"/></svg>Atualizar</button>
+            </div>
+          </header>
+          <p data-field="notice" role="status" class="text-sm text-muted-foreground" hidden></p>
+
+          <dl class="evogo-metrics" aria-label="Situação atual das instâncias">
+            <div class="evogo-card" data-slot="card">
+              <dt>Instâncias <svg aria-hidden="true"><use href="#evogo-icon-phone"/></svg></dt>
+              <dd data-field="total">–</dd><dd class="evogo-note" data-field="channels-summary">Canais configurados</dd>
+            </div>
+            <div class="evogo-card" data-slot="card">
+              <dt>Conectadas <svg class="evogo-online" aria-hidden="true"><use href="#evogo-icon-online"/></svg></dt>
+              <dd data-field="online">–</dd><dd class="evogo-note" data-field="online-summary">Instâncias com sessão ativa</dd>
+            </div>
+            <div class="evogo-card" data-slot="card">
+              <dt>Desconectadas <svg aria-hidden="true"><use href="#evogo-icon-offline"/></svg></dt>
+              <dd data-field="disconnected">–</dd><dd class="evogo-note">Instâncias pareadas</dd>
+            </div>
+            <div class="evogo-card" data-slot="card">
+              <dt>A parear <svg aria-hidden="true"><use href="#evogo-icon-pair"/></svg></dt>
+              <dd data-field="unpaired">–</dd><dd class="evogo-note">Sem conta vinculada</dd>
+            </div>
+          </dl>
+
+          <section class="evogo-analytics" aria-label="Relatório por período">
+            <div class="evogo-card" data-slot="card">
+              <div class="evogo-card-header">
+                <div><h2><svg aria-hidden="true"><use href="#evogo-icon-chart"/></svg>Histórico de conexões</h2><p>Última amostra de cada intervalo, coletada a cada 15 minutos</p></div>
+                <div class="evogo-actions">
+                  <label class="sr-only" for="evogo-period">Período do histórico</label>
+                  <select class="evogo-input" id="evogo-period" data-field="period"><option value="24h">24 horas</option><option value="7d" selected>7 dias</option><option value="30d">30 dias</option></select>
+                  <button class="evogo-button" type="button" data-field="export-history" disabled><svg aria-hidden="true"><use href="#evogo-icon-download"/></svg>Exportar CSV</button>
+                </div>
+              </div>
+              <div class="evogo-card-body">
+                <p data-field="history-status" class="evogo-empty" role="status">Consultando o histórico…</p>
+                <figure data-field="chart" hidden>
+                  <figcaption class="evogo-legend"><span>Conectadas</span><span>Cadastradas</span><span>Sem coleta</span></figcaption>
+                  <div data-field="plot" class="evogo-plot"></div>
+                  <p class="evogo-chart-detail" data-field="history-detail"></p>
+                  <div class="sr-only">
+                    <table>
+                      <caption>Instâncias conectadas e cadastradas na última amostra de cada intervalo</caption>
+                      <thead><tr><th scope="col">Intervalo</th><th scope="col">Conectadas</th><th scope="col">Total</th></tr></thead>
+                      <tbody data-field="history-rows"></tbody>
+                    </table>
+                  </div>
+                </figure>
+              </div>
+            </div>
+            <div class="evogo-card" data-slot="card">
+              <div class="evogo-card-header"><div><h2><svg aria-hidden="true"><use href="#evogo-icon-call"/></svg>Chamadas no período</h2><p data-field="call-period">Últimos 7 dias</p></div></div>
+              <div class="evogo-card-body">
+                <div class="evogo-call-distribution">
+                  <div class="evogo-call-ring" data-field="call-ring">
+                    <strong class="evogo-call-total" data-field="call-total">–</strong>
+                    <span>Total</span>
+                  </div>
+                  <dl class="evogo-call-directions">
+                    <div><dt>Recebidas</dt><dd data-field="call-incoming">–</dd></div>
+                    <div><dt>Realizadas</dt><dd data-field="call-outgoing">–</dd></div>
+                  </dl>
+                </div>
+                <p class="evogo-call-status" data-field="call-status" role="status">Consultando as chamadas…</p>
+                <dl class="evogo-call-metrics">
+                  <div><dt>Conectadas</dt><dd data-field="call-connected">–</dd></div>
+                  <div><dt>Tempo em chamada</dt><dd data-field="call-duration">–</dd></div>
+                </dl>
+              </div>
+            </div>
+          </section>
+
+          <section class="evogo-card" data-slot="card" aria-labelledby="evogo-instances-heading">
+            <div class="evogo-card-header">
+              <div><h2 id="evogo-instances-heading"><svg aria-hidden="true"><use href="#evogo-icon-phone"/></svg>Relatório de instâncias</h2><p data-field="instance-count" aria-live="polite">Consultando as instâncias…</p></div>
+              <button type="button" class="evogo-button" data-field="export-instances" disabled><svg aria-hidden="true"><use href="#evogo-icon-download"/></svg>Exportar CSV</button>
+            </div>
+            <div class="evogo-card-body">
+              <div class="evogo-actions">
+                <div class="evogo-search">
+                  <label class="sr-only" for="evogo-search">Buscar instâncias</label>
+                  <svg aria-hidden="true"><use href="#evogo-icon-search"/></svg>
+                  <input class="evogo-input" id="evogo-search" data-field="search" type="search" placeholder="Buscar instâncias...">
+                </div>
+                <label for="evogo-status" class="sr-only">Filtrar por status</label>
+                <select class="evogo-input" id="evogo-status" data-field="status"><option value="">Todos os status</option><option value="online">Conectado</option><option value="disconnected">Desconectado</option><option value="unpaired">A parear</option></select>
+                <button type="button" class="evogo-button" data-field="clear" hidden>Limpar filtros</button>
+              </div>
+              <p data-field="empty" class="evogo-empty" hidden></p>
+              <div class="evogo-table-wrapper" data-field="instance-table" hidden>
+                <table aria-labelledby="evogo-instances-heading">
+                  <thead><tr><th scope="col">Instância</th><th scope="col">Status</th><th scope="col">Canais</th><th scope="col">Chamadas</th><th scope="col">Cadastro</th></tr></thead>
+                  <tbody data-field="instance-rows"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <div data-evogo-guide class="space-y-6" hidden>
+          <header class="evogo-page-header">
+            <h1 class="text-2xl font-bold tracking-tight text-sidebar-foreground mb-2 dark:text-gray-200" tabindex="-1">Documentação VoIP</h1>
+            <p class="text-sm text-sidebar-foreground/70 dark:text-gray-400">Use o discador do Manager ou integre chamadas do WhatsApp ao seu sistema.</p>
+          </header>
+          <section class="evogo-card" data-slot="card" aria-labelledby="evogo-voip-heading">
+            <div class="evogo-card-header">
+              <div><h2 id="evogo-voip-heading"><svg aria-hidden="true"><use href="#evogo-icon-book"/></svg>Chamadas de voz pelo WhatsApp</h2><p>Piloto MeowCaller</p></div>
+              <a class="evogo-button" href="/call/pilot"><svg aria-hidden="true"><use href="#evogo-icon-call"/></svg>Abrir piloto</a>
+            </div>
+            <div class="evogo-card-body evogo-guide">
+              <h3>Usar o discador no Manager</h3>
+              <ol>
+                <li>Clique em <strong>Chamadas</strong> no canto inferior direito do Manager. Selecione uma conta pareada e clique em <strong>Conectar discador</strong>. Se aparecer <strong>Ativar chamadas</strong>, confirme para reconectar a mesma conta e preparar o áudio. Para trocar de conta, clique em <strong>Desconectar discador</strong> e selecione outra instância.</li>
+                <li>Disque com o código do país ou atenda no painel. O tom de chamada é reproduzido no navegador enquanto aguarda o atendimento. Use <strong>Mutar</strong> e <strong>Microfone</strong> para controlar o áudio. Para receber ligações, deixe desligada a recusa automática nas configurações avançadas.</li>
+              </ol>
+              <h3>Conectar um sistema externo</h3>
+              <p>Baixe o <a href="/call/pilot/guides/api-call.md" download>guia do discador</a> para ver a emissão de tickets, o proxy WebSocket, o JavaScript, os métodos e os erros. O <a href="/call/pilot/guides/discador-externo.md" download>guia para sistemas externos</a> explica como encaminhar chamadas e montar sua própria interface.</p>
+              <ol>
+                <li>Emita um ticket em <code>POST /call/pilot/ticket</code> usando a chave da instância no cabeçalho <code>apikey</code>. O ticket expira em 30 segundos e tem uso único.</li>
+                <li>Use o componente JavaScript do discador ou abra <code>WSS /call/pilot/socket</code> e envie <code>{"ticket":"TICKET"}</code> na primeira mensagem.</li>
+              </ol>
+              <h3>Comandos e estados</h3>
+              <dl class="evogo-guide-commands">
+                <div><dt><code>dial</code></dt><dd>Disca o <code>number</code> com código do país.</dd></div>
+                <div><dt><code>answer</code></dt><dd>Atende a chamada recebida indicada por <code>callId</code>.</dd></div>
+                <div><dt><code>reject</code></dt><dd>Recusa a chamada recebida indicada por <code>callId</code>.</dd></div>
+                <div><dt><code>hangup</code></dt><dd>Encerra a chamada atual indicada por <code>callId</code>.</dd></div>
+              </dl>
+              <p>Leia <code>phase</code> para exibir <code>idle</code> (disponível), <code>calling</code> (ligando), <code>ringing</code> (chamando ou recebida conforme <code>direction</code>), <code>connecting</code> (conectando o áudio após atender), <code>active</code> (em chamada) e <code>ended</code> (encerrada).</p>
+              <p>Use <code>number</code> para mostrar o telefone quando estiver disponível e <code>durationSeconds</code> para exibir o tempo de conversa. <code>startedAt</code>, <code>connectedAt</code> e <code>endedAt</code> indicam os horários de cada etapa.</p>
+              <p>Passe o JID de <code>peer</code> em <code>POST /user/info</code> com <code>{"number":["JID_DO_CONTATO"]}</code>. Use a chave da mesma instância.</p>
+              <h3>Integrar áudio e chamadas simultâneas</h3>
+              <p>Durante <code>active</code>, envie e receba quadros binários de 960 amostras PCM mono, 16 kHz, 16 bits little-endian. Se o áudio não conectar em 20 segundos após o atendimento, o discador encerra a chamada e informa a falha. Emita tickets no backend do seu sistema. Para um cliente web externo, encaminhe o upgrade por um proxy na origem do sistema.</p>
+              <p>Ative cada instância que fará chamadas e use um ticket e um socket por instância. Cada conta controla uma chamada por vez.</p>
+              <p>Baixe o <a href="/call/pilot/ui/dialer.mjs" download>discador</a>, seu <a href="/call/pilot/ui/dialer.css" download>CSS</a>, o <a href="/call/pilot/ui/client.mjs" download>cliente WebSocket</a>, o módulo de <a href="/call/pilot/ui/browser-audio.mjs" download>áudio</a> e a <a href="/call/pilot/ui/capture.js" download>captura de microfone</a>. Sirva os arquivos no mesmo diretório.</p>
+              <p>O backend do seu sistema autentica o operador, escolhe a chave da instância e devolve <code>{ticket, url}</code>. Use <code>onState</code> para atualizar os dados da ligação no seu sistema.</p>
+              <pre tabindex="0"><code>import { mountCallDialer } from "./dialer.mjs";
+
+const dialer = mountCallDialer(document.body, {
+    instanceId,
+    instanceName,
+    getTicket: (signal) =&gt; emitirTicketNoBackend(instanceId, signal),
+    onState: atualizarLigacao,
+});
+
+botaoLigar.onclick = () =&gt; dialer.open(telefone);</code></pre>
+              <h3>Discador próprio com atendimento por operador</h3>
+              <p>Use o <a href="/call/pilot/ui/call-controller.mjs" download>controlador JavaScript</a> com os módulos WebSocket, áudio e microfone acima. O gateway mantém um socket por instância. Seu sistema indica quem vai atender, e o gateway encaminha a chamada ao operador autorizado. Os métodos <code>dial</code>, <code>answer</code>, <code>reject</code> e <code>hangup</code> podem ser ligados aos botões da sua interface.</p>
+            </div>
+          </section>
+          <section class="evogo-card" data-slot="card" aria-labelledby="evogo-api-heading">
+            <div class="evogo-card-header"><h2 id="evogo-api-heading"><svg aria-hidden="true"><use href="#evogo-icon-chart"/></svg>API e relatórios</h2></div>
+            <div class="evogo-card-body evogo-guide">
+              <p>O <a href="/manager/api-tester">API Tester</a> consulta as rotas HTTP. O <a href="/swagger/index.html">Swagger</a> descreve os parâmetros, as respostas e o upgrade WebSocket.</p>
+              <p>Consulte <code>GET /dashboard/api/overview</code> e <code>GET /dashboard/api/history?range=7d</code> com a chave global. O histórico aceita <code>24h</code>, <code>7d</code> e <code>30d</code>.</p>
+            </div>
+          </section>
+        </div>
+      </div>
+    </template>
   </body>
 </html>

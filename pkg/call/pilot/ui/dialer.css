@@ -1,0 +1,64 @@
+.evogo-dialer {
+    position: fixed;
+    inset: auto max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) auto;
+    z-index: 40;
+    box-sizing: border-box;
+    width: min(22rem, calc(100vw - 2rem));
+    color: var(--foreground, #171717);
+    font-size: .875rem;
+    line-height: 1.45;
+}
+.evogo-dialer [hidden] { display: none !important; }
+.evogo-dialer :is(button, input, select) { color: inherit; font: inherit; }
+.evogo-dialer svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; }
+.evogo-dialer button, .evogo-dialer input, .evogo-dialer select {
+    box-sizing: border-box;
+    min-height: 2.5rem;
+    min-width: 0;
+    border: 1px solid var(--border, #d4d4d4);
+    border-radius: var(--radius-md, .5rem);
+    background-color: var(--background, #fff);
+    padding: .5rem .75rem;
+}
+.evogo-dialer button { display: inline-flex; justify-content: center; align-items: center; gap: .5rem; cursor: pointer; font-weight: 600; }
+.evogo-dialer button:hover:not(:disabled) { filter: brightness(.94); }
+.evogo-dialer button:disabled, .evogo-dialer select:disabled { opacity: .55; cursor: default; }
+.evogo-dialer :is(button, input, select):focus-visible { outline: 2px solid var(--ring, #16815c); outline-offset: 2px; }
+.evogo-dialer .evogo-dialer-launcher, .evogo-dialer .evogo-dialer-primary { background-color: var(--primary, #55e6a5); color: var(--primary-foreground, #0e2520); border-color: transparent; }
+.evogo-dialer .evogo-dialer-launcher { display: flex; width: fit-content; margin-inline-start: auto; box-shadow: 0 4px 16px #0003; }
+.evogo-dialer .evogo-dialer-danger { background-color: var(--destructive, #b42318); color: #fff; border-color: transparent; }
+.evogo-dialer-panel { max-height: calc(100dvh - 2rem); overflow: auto; background: var(--card, #fff); border: 1px solid var(--sidebar-border, #d4d4d4); border-radius: var(--radius-xl, .875rem); box-shadow: 0 12px 40px #0005; }
+.evogo-dialer-header { display: flex; justify-content: space-between; align-items: center; gap: .75rem; padding: .75rem 1rem; border-bottom: 1px solid var(--border, #d4d4d4); }
+.evogo-dialer-heading { display: flex; align-items: center; gap: .625rem; min-width: 0; }
+.evogo-dialer-heading > div { min-width: 0; }
+.evogo-dialer-heading-icon { display: grid; place-items: center; flex: 0 0 2.25rem; height: 2.25rem; color: var(--foreground, #171717); background: color-mix(in srgb, var(--primary, #55e6a5) 23%, var(--card, #fff)); border-radius: .625rem; }
+.evogo-dialer h2, .evogo-dialer p { margin: 0; }
+.evogo-dialer h2 { font-size: 1rem; font-weight: 650; }
+.evogo-dialer-header p, .evogo-dialer-note { color: var(--muted-foreground, #595959); overflow-wrap: anywhere; }
+.evogo-dialer-header p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.evogo-dialer-body, .evogo-dialer-body form, .evogo-dialer-field { display: grid; gap: .625rem; }
+.evogo-dialer-body { padding: 1rem; gap: .75rem; }
+.evogo-dialer-call-card { display: grid; gap: .32rem; padding: .8rem .9rem; background: color-mix(in srgb, var(--primary, #55e6a5) 17%, var(--card, #fff)); border: 1px solid color-mix(in srgb, var(--primary, #55e6a5) 38%, var(--border, #d4d4d4)); border-radius: .75rem; }
+.evogo-dialer-call-card[data-phase="ended"] { background: var(--muted, #f4f4f4); border-color: var(--border, #d4d4d4); }
+.evogo-dialer-call-card[data-phase="active"] { background: color-mix(in srgb, var(--primary, #55e6a5) 25%, var(--card, #fff)); }
+.evogo-dialer-state, .evogo-dialer-actions { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.evogo-dialer-state { font-weight: 600; }
+.evogo-dialer-state output { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.evogo-dialer-peer, .evogo-dialer-error { overflow-wrap: anywhere; }
+.evogo-dialer .evogo-dialer-peer { font-size: 1.25rem; font-weight: 680; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.evogo-dialer-error { background: color-mix(in srgb, var(--destructive, #b42318) 15%, transparent); padding: .5rem .625rem; border-radius: .5rem; }
+.evogo-dialer-field { gap: .25rem; min-width: 0; }
+.evogo-dialer-keypad { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .375rem; }
+.evogo-dialer-keypad button { padding: .275rem; min-height: 2.5rem; border-radius: 999px; background: var(--muted, #f4f4f4); font-size: 1rem; font-variant-numeric: tabular-nums; }
+.evogo-dialer-actions > button { flex: 1; }
+.evogo-dialer-audio { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+.evogo-dialer-audio button { gap: .5rem; min-height: 2.75rem; padding: .25rem .4rem; font-size: .8125rem; }
+.evogo-dialer-tool-icon { display: grid; place-items: center; flex: 0 0 1.75rem; height: 1.75rem; border-radius: 50%; background: var(--muted, #f4f4f4); }
+.evogo-dialer .evogo-dialer-end { justify-self: center; flex-direction: column; border-color: transparent; background: transparent; padding: .125rem .6rem; }
+.evogo-dialer-end > span { width: 3rem; height: 3rem; display: grid; place-items: center; border-radius: 50%; background: var(--destructive, #b42318); color: #fff; }
+.evogo-dialer-end svg { width: 1.45rem; height: 1.45rem; }
+.evogo-dialer select { appearance: none; width: 100%; padding-inline-end: 2.25rem; text-overflow: ellipsis; background: var(--background, #fff) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888888' stroke-width='1.85' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") right .75rem center / 1rem no-repeat; }
+.evogo-dialer [aria-pressed="true"] { border-color: var(--destructive, #b42318); }
+@media (forced-colors: active) {
+    .evogo-dialer select { appearance: auto; background-image: none; padding-inline-end: .75rem; }
+}

@@ -30,6 +30,7 @@ import (
 	community_service "github.com/evolution-foundation/evolution-go/pkg/community/service"
 	config "github.com/evolution-foundation/evolution-go/pkg/config"
 	"github.com/evolution-foundation/evolution-go/pkg/core"
+	"github.com/evolution-foundation/evolution-go/pkg/dashboard"
 	producer_interfaces "github.com/evolution-foundation/evolution-go/pkg/events/interfaces"
 	nats_producer "github.com/evolution-foundation/evolution-go/pkg/events/nats"
 	rabbitmq_producer "github.com/evolution-foundation/evolution-go/pkg/events/rabbitmq"
@@ -84,7 +85,7 @@ func init() {
 	}
 }
 
-func setupRouter(db *gorm.DB, authDB *sql.DB, sqliteDB *sql.DB, config *config.Config, conn *amqp.Connection, exPath string, runtimeCtx *core.RuntimeContext) *gin.Engine {
+func setupRouter(ctx context.Context, db *gorm.DB, authDB *sql.DB, sqliteDB *sql.DB, config *config.Config, conn *amqp.Connection, exPath string, runtimeCtx *core.RuntimeContext) *gin.Engine {
 	killChannel := runtimestate.New[string, *runtimestate.StopSignal]()
 	clientPointer := runtimestate.New[string, *whatsmeow.Client]()
 
@@ -234,6 +235,11 @@ func setupRouter(db *gorm.DB, authDB *sql.DB, sqliteDB *sql.DB, config *config.C
 
 	auth := auth_middleware.NewMiddleware(config, instanceService)
 	callPilot.RegisterRoutes(r, auth.Auth)
+	callPilot.RegisterManagerRoutes(r, auth.AuthAdmin, whatsmeowService)
+	dashboardService := dashboard.New(ctx, db, config.ClientName, version, instanceService.GetAll, callPilot.Enabled)
+	dashboardService.RegisterRoutes(r, auth.AuthAdmin)
+	callPilot.SetCallReporter(dashboardService.RecordCall)
+	go dashboardService.Run(ctx)
 	routes.NewRouter(
 		auth,
 		instance_handler.NewInstanceHandler(instanceService, config),
@@ -414,11 +420,10 @@ func main() {
 		logger.LogInfo("RabbitMQ URL not configured, skipping RabbitMQ connection")
 	}
 
-	r := setupRouter(db, authDB, sqliteDB, cfg, conn, exPath, runtimeCtx)
-
 	// Graceful shutdown with heartbeat
 	heartbeatCtx, heartbeatCancel := context.WithCancel(context.Background())
 	defer heartbeatCancel()
+	r := setupRouter(heartbeatCtx, db, authDB, sqliteDB, cfg, conn, exPath, runtimeCtx)
 
 	core.StartHeartbeat(heartbeatCtx, runtimeCtx, startTime)
 

@@ -159,6 +159,17 @@ Organizar conversas com etiquetas
 ### Chamadas
 Gerenciar chamadas
 - `POST /call/reject` - Rejeitar chamada
+- `POST /call/pilot/ticket` - Criar ticket com a chave da instância
+- `GET /call/pilot/socket` - Abrir a sessão WebSocket de controle e áudio
+
+[Integração VoIP e cliente JavaScript](./api-call.md)
+
+### Dashboard
+Consultar a operação com a chave global
+- `GET /dashboard/api/overview` - Visão atual das instâncias
+- `GET /dashboard/api/history` - Histórico de conexões e chamadas registradas
+
+[API e relatórios do dashboard](./api-dashboard.md)
 
 ### Newsletter (Canais)
 Gerenciar newsletters/canais
@@ -240,6 +251,8 @@ Documentação interativa disponível em:
 ```
 http://localhost:4000/swagger/index.html
 ```
+
+O item **Documentação** no menu do Manager reúne os guias VoIP. O **API Tester** lê as rotas de `/swagger/doc.json`. Use a chave da instância no ticket do piloto e a chave global no Dashboard. Use `/call/pilot` ou um cliente WebSocket para testar áudio, comandos e estados em tempo real.
 
 Recursos do Swagger:
 - Testar endpoints diretamente

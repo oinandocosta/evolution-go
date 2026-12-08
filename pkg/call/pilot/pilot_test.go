@@ -75,12 +75,13 @@ func newTestPilot(t *testing.T, dial func(context.Context, string) (voiceCall, e
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	session := &binding{
-		ctx:    ctx,
-		cancel: cancel,
-		ready:  func() bool { return true },
-		dial:   dial,
+		instanceID: "test-instance",
+		ctx:        ctx,
+		cancel:     cancel,
+		ready:      func() bool { return true },
+		dial:       dial,
 	}
-	pilot.binding = session
+	pilot.bindings[session.instanceID] = session
 	pilot.RegisterRoutes(router, func(ctx *gin.Context) {
 		switch ctx.GetHeader("apikey") {
 		case "pilot-fixture-key":
@@ -272,6 +273,28 @@ func TestPilotDialAndAnswerWithBidirectionalAudio(t *testing.T) {
 	}
 }
 
+func TestAudioConnectionTimeoutStartsAfterAnswer(t *testing.T) {
+	started := time.Now()
+	underlying := newTestCall("relay-without-audio", meowcaller.CallPhaseConnecting)
+	outgoing := &outgoingCall{voiceCall: underlying}
+	call := &consoleCall{call: outgoing, direction: "outgoing", startedAt: started}
+	answerAt := started.Add(audioConnectionTimeout + time.Second)
+	if call.audioConnectionExpired(answerAt) {
+		t.Fatal("the audio timeout started before the peer answered")
+	}
+	outgoing.accepted.Store(true)
+	if call.audioConnectionExpired(answerAt) || call.audioConnectionExpired(answerAt.Add(audioConnectionTimeout-time.Millisecond)) {
+		t.Fatal("the audio timeout expired before its deadline")
+	}
+	if !call.audioConnectionExpired(answerAt.Add(audioConnectionTimeout)) {
+		t.Fatal("the accepted call still has no media at the deadline")
+	}
+	underlying.setPhase(meowcaller.CallPhaseActive)
+	if call.audioConnectionExpired(answerAt.Add(2 * audioConnectionTimeout)) {
+		t.Fatal("the audio timeout would hang up an active call")
+	}
+}
+
 func TestPilotTicketsRequireInstanceAndExpire(t *testing.T) {
 	pilot, session, router := newTestPilot(t, nil)
 	server := httptest.NewServer(router)
@@ -303,13 +326,88 @@ func TestPilotTicketsRequireInstanceAndExpire(t *testing.T) {
 	}
 }
 
+func TestPilotTwoInstancesKeepCallsAndAudioIndependent(t *testing.T) {
+	firstCall := newTestCall("first-outgoing", meowcaller.CallPhaseCalling)
+	secondCall := newTestCall("second-incoming", meowcaller.CallPhaseRinging)
+	pilot := New(" first, second, first ")
+	gin.SetMode(gin.TestMode)
+	router := gin.New()
+	pilot.RegisterRoutes(router, func(ctx *gin.Context) {
+		ctx.Set("instance", &instance_model.Instance{Id: ctx.GetHeader("apikey")})
+	})
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	first := &binding{instanceID: "first", ctx: ctx, ready: func() bool { return true }, dial: func(context.Context, string) (voiceCall, error) {
+		return firstCall, nil
+	}}
+	second := &binding{instanceID: "second", ctx: ctx, ready: func() bool { return true }}
+	pilot.bindings["first"] = first
+	pilot.bindings["second"] = second
+	reports := make(chan CallReport, 2)
+	pilot.SetCallReporter(func(report CallReport) { reports <- report })
+	server := httptest.NewServer(router)
+	defer server.Close()
+
+	firstTicket := postTicket(t, server.URL, "first", http.StatusOK)
+	secondTicket := postTicket(t, server.URL, "second", http.StatusOK)
+	firstSocket := openConsole(t, server.URL, firstTicket)
+	secondSocket := openConsole(t, server.URL, secondTicket)
+	defer firstSocket.Close()
+	defer secondSocket.Close()
+	if waitPhase(t, firstSocket, "idle").InstanceID != "first" || waitPhase(t, secondSocket, "idle").InstanceID != "second" {
+		t.Fatal("tickets did not bind their own instances")
+	}
+	postTicket(t, server.URL, "first", http.StatusConflict)
+	postTicket(t, server.URL, "other", http.StatusNotFound)
+
+	sendCommand(t, firstSocket, command{Action: "dial", Number: "+15550100001"})
+	waitPhase(t, firstSocket, "calling")
+	firstCall.setPhase(meowcaller.CallPhaseActive)
+	waitPhase(t, firstSocket, "active")
+	pilot.offer(second, secondCall)
+	waitPhase(t, secondSocket, "ringing")
+	sendCommand(t, secondSocket, command{Action: "answer", CallID: secondCall.ID()})
+	waitPhase(t, secondSocket, "active")
+	checkBidirectionalAudio(t, firstSocket, firstCall)
+	checkBidirectionalAudio(t, secondSocket, secondCall)
+
+	sendCommand(t, firstSocket, command{Action: "hangup", CallID: secondCall.ID()})
+	_ = firstSocket.SetReadDeadline(time.Now().Add(3 * time.Second))
+	var problem map[string]string
+	if err := firstSocket.ReadJSON(&problem); err != nil || problem["type"] != "error" {
+		t.Fatalf("another instance's call must be rejected: %+v (%v)", problem, err)
+	}
+	sendCommand(t, firstSocket, command{Action: "hangup", CallID: firstCall.ID()})
+	waitPhase(t, firstSocket, "ended")
+	if secondCall.State() != meowcaller.CallPhaseActive {
+		t.Fatal("ending the first call changed the second call")
+	}
+	sendCommand(t, secondSocket, command{Action: "hangup", CallID: secondCall.ID()})
+	waitPhase(t, secondSocket, "ended")
+	for _, id := range []string{"first", "second"} {
+		select {
+		case report := <-reports:
+			if report.InstanceID != id || report.ConnectedAt.IsZero() || report.EndedAt.Before(report.ConnectedAt) {
+				t.Fatalf("wrong report for %s: %+v", id, report)
+			}
+		case <-time.After(time.Second):
+			t.Fatalf("missing report for %s", id)
+		}
+	}
+}
+
 func TestPilotServesConsoleAndAssets(t *testing.T) {
 	_, _, router := newTestPilot(t, nil)
 	for path, expected := range map[string]string{
-		"/call/pilot":               "Piloto de chamadas",
-		"/call/pilot/ui/pilot.js":   "WebSocket",
-		"/call/pilot/ui/capture.js": "registerProcessor",
-		"/call/pilot/ui/pilot.css":  ":root",
+		"/call/pilot":                            "Piloto de chamadas",
+		"/call/pilot/ui/pilot.js":                "openCallSocket",
+		"/call/pilot/ui/client.mjs":              "new WebSocket",
+		"/call/pilot/ui/call-controller.mjs":     "connectCallController",
+		"/call/pilot/ui/browser-audio.mjs":       "AudioWorkletNode",
+		"/call/pilot/ui/capture.js":              "registerProcessor",
+		"/call/pilot/ui/pilot.css":               ":root",
+		"/call/pilot/guides/api-call.md":         "Emitir o ticket no backend",
+		"/call/pilot/guides/discador-externo.md": "authorize-dial",
 	} {
 		response := httptest.NewRecorder()
 		router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
@@ -319,16 +417,13 @@ func TestPilotServesConsoleAndAssets(t *testing.T) {
 	}
 }
 
-func TestDisabledPilotDoesNotRegisterOrAttach(t *testing.T) {
-	pilot := New("")
-	router := gin.New()
-	pilot.RegisterRoutes(router, nil)
-	response := httptest.NewRecorder()
-	router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/call/pilot", nil))
-	if response.Code != http.StatusNotFound {
-		t.Fatalf("disabled route returned %d", response.Code)
+func TestPilotKeepsExplicitInstanceOptIn(t *testing.T) {
+	instance := &instance_model.Instance{Id: "test-instance"}
+	if New("").Enabled(instance) || New("other").Enabled(instance) || !New("test-instance").Enabled(instance) {
+		t.Fatal("pilot enabled an unconfigured instance or ignored the existing allowlist")
 	}
-	if pilot.Attach("test-instance", nil) != nil || New("test-instance").Attach("other", nil) != nil {
-		t.Fatal("pilot attached outside the configured test instance")
+	instance.VoIPEnabled = true
+	if !New("").Enabled(instance) {
+		t.Fatal("a Manager-enabled instance still requires the environment allowlist")
 	}
 }

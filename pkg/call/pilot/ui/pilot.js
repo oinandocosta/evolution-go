@@ -1,4 +1,5 @@
-"use strict";
+import { openCallSocket } from "./client.mjs";
+import { BrowserCallAudio } from "./browser-audio.mjs";
 
 const get = (id) => document.getElementById(id);
 const status = get("status");
@@ -9,8 +10,7 @@ const number = get("number");
 let socket;
 let state;
 let pending = false;
-let media;
-let mediaVersion = 0;
+const media = new BrowserCallAudio();
 
 function showError(message = "") {
     error.textContent = message;
@@ -48,89 +48,18 @@ function render() {
     get("received").textContent = state?.receivedFrames || 0;
 }
 
-function stopMedia() {
-    mediaVersion++;
-    if (!media) return;
-    media.node?.disconnect();
-    media.stream?.getTracks().forEach((track) => track.stop());
-    media.context.close().catch(() => {});
-    media = undefined;
+function receiveState(update) {
+    const changedPhase = state?.phase !== update.phase || state?.callId !== update.callId;
+    state = update;
+    if (changedPhase) pending = false;
+    if (changedPhase && state.phase === "ended") media.stop({ playEndedTone: true });
+    render();
 }
 
-async function startMedia() {
-    if (!navigator.mediaDevices?.getUserMedia || !window.AudioContext) {
-        throw new Error("Use HTTPS ou localhost para liberar o microfone.");
-    }
-
-    stopMedia();
-    const version = mediaVersion;
-    const next = { context: new AudioContext({ sampleRate: state.sampleRate }), playAt: 0 };
-    media = next;
-    const samples = state.frameSamples;
-    await next.context.resume();
-    const stream = await navigator.mediaDevices.getUserMedia({
-        audio: { channelCount: 1, echoCancellation: true },
-    });
-    if (version !== mediaVersion) {
-        stream.getTracks().forEach((track) => track.stop());
-        return false;
-    }
-    next.stream = stream;
-    await next.context.audioWorklet.addModule("/call/pilot/ui/capture.js");
-    if (version !== mediaVersion) return false;
-
-    next.node = new AudioWorkletNode(next.context, "pilot-capture", {
-        channelCount: 1,
-        processorOptions: { frameSamples: samples },
-    });
-    next.context.createMediaStreamSource(stream).connect(next.node);
-    // The worklet captures frames; its output is silence, so there is no microphone loopback.
-    next.node.connect(next.context.destination);
-    next.node.port.onmessage = ({ data }) => {
-        if (state?.phase === "active" && socket?.readyState === WebSocket.OPEN &&
-            socket.bufferedAmount < samples * 2 * 4) {
-            socket.send(data);
-        }
-    };
-    return true;
-}
-
-function play(pcm) {
-    if (!media || !state || pcm.byteLength !== state.frameSamples * 2) return;
-    const { context } = media;
-    if (context.state !== "running") return;
-    const now = context.currentTime;
-    if (media.playAt > now + .32) return;
-    if (media.playAt < now) media.playAt = now + .06;
-    const packet = new DataView(pcm);
-    const buffer = context.createBuffer(1, state.frameSamples, state.sampleRate);
-    const samples = buffer.getChannelData(0);
-    for (let i = 0; i < samples.length; i++) {
-        samples[i] = packet.getInt16(i * 2, true) / 32768;
-    }
-    const source = context.createBufferSource();
-    source.buffer = buffer;
-    source.connect(context.destination);
-    source.start(media.playAt);
-    media.playAt += buffer.duration;
-}
-
-function receive(message) {
-    if (typeof message !== "string") {
-        play(message);
-        return;
-    }
-    const update = JSON.parse(message);
-    if (update.type === "error") {
-        pending = false;
-        showError(update.message);
-        if (!state || ["idle", "ended", "ringing"].includes(state.phase)) stopMedia();
-    } else if (update.type === "state") {
-        const changedPhase = state?.phase !== update.phase || state?.callId !== update.callId;
-        state = update;
-        if (changedPhase) pending = false;
-        if (state.phase === "ended") stopMedia();
-    }
+function receiveError(message) {
+    pending = false;
+    showError(message);
+    if (!state || ["idle", "ended", "ringing"].includes(state.phase)) media.stop();
     render();
 }
 
@@ -151,25 +80,21 @@ connection.addEventListener("submit", async (event) => {
 
         const url = new URL("/call/pilot/socket", location.href);
         url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
-        const link = new WebSocket(url);
-        socket = link;
-        link.binaryType = "arraybuffer";
-        const deadline = setTimeout(() => link.close(), 10000);
-        link.addEventListener("open", () => link.send(JSON.stringify({ ticket: data.ticket })));
-        link.addEventListener("message", (event) => {
-            clearTimeout(deadline);
-            if (socket === link) receive(event.data);
-        });
-        link.addEventListener("close", (event) => {
-            clearTimeout(deadline);
-            if (socket !== link) return;
-            socket = undefined;
-            state = undefined;
-            pending = false;
-            stopMedia();
-            if (event.code !== 1000) showError("Conexão encerrada. Confira a instância e reconecte.");
-            render();
-            get("apikey").focus();
+        socket = await openCallSocket({
+            url,
+            ticket: data.ticket,
+            onState: receiveState,
+            onError: receiveError,
+            onAudio: (pcm) => media.play(pcm),
+            onClose: (code) => {
+                socket = undefined;
+                state = undefined;
+                pending = false;
+                media.stop();
+                if (code !== 1000) showError("Conexão encerrada. Confira a instância e reconecte.");
+                render();
+                get("apikey").focus();
+            },
         });
     } catch (problem) {
         pending = false;
@@ -179,7 +104,7 @@ connection.addEventListener("submit", async (event) => {
 });
 
 async function startCall(action) {
-    if (pending || !state || socket?.readyState !== WebSocket.OPEN) return;
+    if (pending || !state || !socket?.connected) return;
     const link = socket;
     const current = state.callId;
     const target = number.value.trim();
@@ -193,20 +118,22 @@ async function startCall(action) {
     showError();
     render();
     try {
-        if (!await startMedia()) return;
+        if (!await media.start(state, (frame) => {
+            if (state?.phase === "active") link.sendAudio(frame);
+        })) return;
         const expected = action === "answer" ? state?.callId === current && state.phase === "ringing" :
             ["idle", "ended"].includes(state?.phase);
-        if (socket !== link || link.readyState !== WebSocket.OPEN || !expected) {
-            stopMedia();
+        if (socket !== link || !link.connected || !expected) {
+            media.stop();
             pending = false;
             showError("O estado da chamada mudou. Tente novamente.");
             render();
             return;
         }
 
-        link.send(JSON.stringify({ action, number: target, callId: current }));
+        link.command(action, { number: target, callId: current });
     } catch (problem) {
-        stopMedia();
+        media.stop();
         pending = false;
         showError(problem.name === "NotAllowedError" ?
             "Permita o microfone no navegador e tente novamente." : problem.message || "O microfone está indisponível.");
@@ -215,11 +142,11 @@ async function startCall(action) {
 }
 
 function control(action) {
-    if (pending || socket?.readyState !== WebSocket.OPEN || !state?.callId) return;
+    if (pending || !socket?.connected || !state?.callId) return;
     showError();
     pending = true;
     render();
-    socket.send(JSON.stringify({ action, callId: state.callId }));
+    socket.command(action, { callId: state.callId });
 }
 
 get("dial").addEventListener("submit", (event) => {
@@ -229,9 +156,9 @@ get("dial").addEventListener("submit", (event) => {
 get("answer").addEventListener("click", () => startCall("answer"));
 get("reject").addEventListener("click", () => control("reject"));
 get("hangup").addEventListener("click", () => control("hangup"));
-get("disconnect").addEventListener("click", () => socket?.close(1000));
+get("disconnect").addEventListener("click", () => socket?.close());
 window.addEventListener("pagehide", () => {
-    stopMedia();
-    socket?.close(1000);
+    media.stop();
+    socket?.close();
 });
 render();

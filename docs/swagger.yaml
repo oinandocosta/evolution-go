@@ -1,4 +1,128 @@
 definitions:
+  pkg_call_pilot.instanceCallStatus:
+    properties:
+      busy:
+        type: boolean
+      enabled:
+        type: boolean
+      instanceId:
+        type: string
+      name:
+        type: string
+      paired:
+        type: boolean
+      ready:
+        type: boolean
+      rejectIncoming:
+        type: boolean
+    type: object
+  pkg_call_pilot.pilotError:
+    properties:
+      error:
+        type: string
+    type: object
+  pkg_call_pilot.ticketResponse:
+    properties:
+      ticket:
+        type: string
+    type: object
+  pkg_dashboard.callTotals:
+    properties:
+      connected:
+        type: integer
+      connectedSeconds:
+        type: integer
+      incoming:
+        type: integer
+      outgoing:
+        type: integer
+    type: object
+  pkg_dashboard.history:
+    properties:
+      calls:
+        $ref: '#/definitions/pkg_dashboard.callTotals'
+      from:
+        type: string
+      points:
+        items:
+          $ref: '#/definitions/pkg_dashboard.historyPoint'
+        type: array
+      range:
+        type: string
+      sampleIntervalMinutes:
+        type: integer
+      through:
+        type: string
+    type: object
+  pkg_dashboard.historyPoint:
+    properties:
+      at:
+        type: string
+      calls:
+        $ref: '#/definitions/pkg_dashboard.callTotals'
+      label:
+        type: string
+      online:
+        type: integer
+      samples:
+        type: integer
+      total:
+        type: integer
+    type: object
+  pkg_dashboard.instanceRow:
+    properties:
+      callsEnabled:
+        type: boolean
+      channels:
+        items:
+          type: string
+        type: array
+      createdAt:
+        type: string
+      id:
+        type: string
+      name:
+        type: string
+      state:
+        type: string
+    type: object
+  pkg_dashboard.instanceTotals:
+    properties:
+      disconnected:
+        type: integer
+      online:
+        type: integer
+      total:
+        type: integer
+      unpaired:
+        type: integer
+      withCalls:
+        type: integer
+      withChannels:
+        type: integer
+    type: object
+  pkg_dashboard.overview:
+    properties:
+      callsAvailable:
+        type: boolean
+      capturedAt:
+        type: string
+      historyAvailable:
+        type: boolean
+      instances:
+        items:
+          $ref: '#/definitions/pkg_dashboard.instanceRow'
+        type: array
+      totals:
+        $ref: '#/definitions/pkg_dashboard.instanceTotals'
+      version:
+        type: string
+    type: object
+  pkg_dashboard.responseError:
+    properties:
+      error:
+        type: string
+    type: object
   gin.H:
     additionalProperties: {}
     type: object
@@ -280,6 +404,9 @@ definitions:
       chat:
         type: string
       messageId:
+        type: string
+      participant:
+        description: Original sender's phone JID or LID for a group administrator revoke.
         type: string
     type: object
   github_com_EvolutionAPI_evolution-go_pkg_message_service.ReactStruct:
@@ -7170,6 +7297,259 @@ info:
   title: Evolution GO
   version: "1.0"
 paths:
+  /call/pilot/instances/{instanceId}:
+    get:
+      parameters:
+      - description: Chave global do Manager
+        in: header
+        name: apikey
+        required: true
+        type: string
+      - description: ID da instância
+        in: path
+        name: instanceId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/pkg_call_pilot.instanceCallStatus'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/pkg_call_pilot.pilotError'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/pkg_call_pilot.pilotError'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/pkg_call_pilot.pilotError'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/pkg_call_pilot.pilotError'
+      summary: Consultar chamadas na instância selecionada
+      tags:
+      - Call
+  /call/pilot/instances/{instanceId}/enable:
+    post:
+      description: Reaproveita a sessão WhatsApp pareada. A primeira ativação reinicia
+        a conexão da instância para instalar o adaptador.
+      parameters:
+      - description: Chave global do Manager
+        in: header
+        name: apikey
+        required: true
+        type: string
+      - description: ID da instância
+        in: path
+        name: instanceId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/pkg_call_pilot.instanceCallStatus'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/pkg_call_pilot.pilotError'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/pkg_call_pilot.pilotError'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/pkg_call_pilot.pilotError'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/pkg_call_pilot.pilotError'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/pkg_call_pilot.pilotError'
+      summary: Ativar chamadas na instância selecionada
+      tags:
+      - Call
+  /call/pilot/instances/{instanceId}/ticket:
+    post:
+      description: Use a chave global do Manager. Sistemas externos usam a chave da
+        instância em POST /call/pilot/ticket.
+      parameters:
+      - description: Chave global do Manager
+        in: header
+        name: apikey
+        required: true
+        type: string
+      - description: ID da instância
+        in: path
+        name: instanceId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/pkg_call_pilot.ticketResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/pkg_call_pilot.pilotError'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/pkg_call_pilot.pilotError'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/pkg_call_pilot.pilotError'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/pkg_call_pilot.pilotError'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/pkg_call_pilot.pilotError'
+      summary: Emitir ticket para a instância selecionada no Manager
+      tags:
+      - Call
+  /call/pilot/socket:
+    get:
+      description: Envie o objeto JSON com ticket primeiro. Depois envie dial, answer,
+        reject ou hangup. Os estados JSON incluem fase, número quando conhecido, horários
+        e duração. Use direction com a fase ringing para distinguir a chamada recebida
+        da chamada de saída que aguarda atendimento. O áudio usa PCM binário mono de
+        16 kHz, 16 bits little-endian, 960 amostras por quadro.
+      responses:
+        "101":
+          description: Switching Protocols
+        "400":
+          description: Upgrade WebSocket obrigatório
+        "403":
+          description: Origem do navegador recusada
+      summary: Abrir WebSocket de controle e áudio do piloto
+      tags:
+      - Call
+  /call/pilot/ticket:
+    post:
+      description: Use a chave da instância habilitada no piloto. O ticket é de uso
+        único e expira em 30 segundos. Envie o ticket na primeira mensagem JSON do
+        WebSocket em /call/pilot/socket.
+      parameters:
+      - description: Chave da instância
+        in: header
+        name: apikey
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/pkg_call_pilot.ticketResponse'
+        "401":
+          description: Chave inválida
+          schema:
+            $ref: '#/definitions/pkg_call_pilot.pilotError'
+        "404":
+          description: Chamadas não habilitadas na instância
+          schema:
+            $ref: '#/definitions/pkg_call_pilot.pilotError'
+        "409":
+          description: Sessão de controle em uso
+          schema:
+            $ref: '#/definitions/pkg_call_pilot.pilotError'
+        "503":
+          description: Instância desconectada
+          schema:
+            $ref: '#/definitions/pkg_call_pilot.pilotError'
+      summary: Emitir ticket do piloto de chamadas
+      tags:
+      - Call
+  /dashboard/api/history:
+    get:
+      description: Retorna amostras de conexão e chamadas finalizadas no piloto por
+        período. Cada intervalo usa a amostra de conexão mais recente. Interprete
+        samples igual a zero como intervalo sem coleta.
+      parameters:
+      - description: Chave global do Manager
+        in: header
+        name: apikey
+        required: true
+        type: string
+      - default: 7d
+        description: Período
+        enum:
+        - 24h
+        - 7d
+        - 30d
+        in: query
+        name: range
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/pkg_dashboard.history'
+        "400":
+          description: Período inválido
+          schema:
+            $ref: '#/definitions/pkg_dashboard.responseError'
+        "401":
+          description: Chave inválida
+          schema:
+            $ref: '#/definitions/pkg_dashboard.responseError'
+        "503":
+          description: Histórico indisponível
+          schema:
+            $ref: '#/definitions/pkg_dashboard.responseError'
+      summary: Consultar histórico do dashboard
+      tags:
+      - Dashboard
+  /dashboard/api/overview:
+    get:
+      description: Retorna o estado atual, os canais configurados por instância e
+        a habilitação do piloto de chamadas. Requer a chave global do Manager.
+      parameters:
+      - description: Chave global do Manager
+        in: header
+        name: apikey
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/pkg_dashboard.overview'
+        "401":
+          description: Chave inválida
+          schema:
+            $ref: '#/definitions/pkg_dashboard.responseError'
+        "503":
+          description: Instâncias indisponíveis
+          schema:
+            $ref: '#/definitions/pkg_dashboard.responseError'
+      summary: Consultar situação atual das instâncias
+      tags:
+      - Dashboard
   /call/reject:
     post:
       consumes:
@@ -8480,7 +8860,8 @@ paths:
     post:
       consumes:
       - application/json
-      description: Delete a message for everyone
+      description: Delete a message for everyone. Group administrators can supply the original
+        sender's participant JID.
       parameters:
       - description: Delete a message for everyone
         in: body

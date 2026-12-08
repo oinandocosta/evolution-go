@@ -59,6 +59,7 @@ POSTGRES_USERS_DB=postgresql://user:pass@host:5432/evogo_users?sslmode=disable
 | Variável | Padrão | Descrição |
 |----------|--------|-----------|
 | `CONNECT_ON_STARTUP` | `false` | Conectar instâncias ao iniciar servidor |
+| `MEOWCALLER_PILOT_INSTANCE_ID` | Vazio | Lista opcional de IDs, separados por vírgula, para manter as instâncias dos pilotos anteriores ativadas. Novas ativações são feitas por instância no Manager. |
 | `WEBHOOK_FILES` | `true` | Enviar URLs de mídia em webhooks |
 | `QRCODE_MAX_COUNT` | `5` | Tentativas máximas de QR Code |
 | `CHECK_USER_EXISTS` | `true` | Validar destinatário antes de enviar |

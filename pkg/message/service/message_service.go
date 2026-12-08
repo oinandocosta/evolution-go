@@ -81,7 +81,11 @@ type MessageStatusStruct struct {
 type MessageStruct struct {
 	Chat      string `json:"chat"`
 	MessageID string `json:"messageId"`
+	// Original sender's phone JID or LID for a group administrator revoke.
+	Participant string `json:"participant,omitempty"`
 }
+
+var ErrInvalidRevokeParticipant = errors.New("participant must be an individual WhatsApp JID in a group chat")
 
 type EditMessageStruct struct {
 	Chat      string `json:"chat"`
@@ -466,25 +470,27 @@ func (m *messageService) GetMessageStatus(data *MessageStatusStruct, instance *i
 }
 
 func (m *messageService) DeleteMessageEveryone(data *MessageStruct, instance *instance_model.Instance) (string, string, error) {
-	client, err := m.ensureClientConnected(instance.Id)
-	if err != nil {
-		return "", "", err
-	}
-
-	var ts time.Time
-
 	recipient, ok := utils.ParseJID(data.Chat)
 	if !ok {
 		m.loggerWrapper.GetLogger(instance.Id).LogError("[%s] Error validating message fields", instance.Id)
 		return "", "", errors.New("invalid phone number")
 	}
+	sender, err := revokeParticipant(recipient, data.Participant)
+	if err != nil {
+		return "", "", err
+	}
 
+	client, err := m.ensureClientConnected(instance.Id)
+	if err != nil {
+		return "", "", err
+	}
+	var ts time.Time
 	m.loggerWrapper.GetLogger(instance.Id).LogInfo("Revoking message %s from %s", data.MessageID, recipient)
 
 	resp, err := client.SendMessage(
 		context.Background(),
 		recipient,
-		client.BuildRevoke(recipient, types.EmptyJID, data.MessageID))
+		client.BuildRevoke(recipient, sender, data.MessageID))
 	if err != nil {
 		m.loggerWrapper.GetLogger(instance.Id).LogError("[%s] error revoking message: %v", instance.Id, err)
 		return "", "", err
@@ -493,6 +499,25 @@ func (m *messageService) DeleteMessageEveryone(data *MessageStruct, instance *in
 	response := resp.ID
 
 	return response, ts.String(), nil
+}
+
+func revokeParticipant(chat types.JID, participant string) (types.JID, error) {
+	participant = strings.TrimSpace(participant)
+	if participant == "" {
+		return types.EmptyJID, nil
+	}
+	if chat.Server != types.GroupServer {
+		return types.EmptyJID, ErrInvalidRevokeParticipant
+	}
+	jid, err := types.ParseJID(participant)
+	if err != nil || (jid.Server != types.DefaultUserServer && jid.Server != types.HiddenUserServer) {
+		return types.EmptyJID, ErrInvalidRevokeParticipant
+	}
+	jid = utils.CanonicalJID(jid.ToNonAD())
+	if jid.User == "" || strings.ContainsFunc(jid.User, func(r rune) bool { return r < '0' || r > '9' }) {
+		return types.EmptyJID, ErrInvalidRevokeParticipant
+	}
+	return jid, nil
 }
 
 func (m *messageService) EditMessage(data *EditMessageStruct, instance *instance_model.Instance) (string, string, error) {

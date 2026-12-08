@@ -6,6 +6,8 @@
 README.md
 # docs/ - Mantido porque docs/docs.go é necessário para o build (gerado pelo swagger)
 docs/wiki/
+!docs/wiki/guias-api/api-call.md
+!docs/wiki/guias-api/discador-externo.md
 
 # Logs
 logs/

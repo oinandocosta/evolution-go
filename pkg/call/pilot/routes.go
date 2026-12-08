@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/evolution-foundation/evolution-go/docs"
 	instance_model "github.com/evolution-foundation/evolution-go/pkg/instance/model"
 	"github.com/gin-gonic/gin"
 	"github.com/gorilla/websocket"
@@ -14,6 +15,14 @@ import (
 
 //go:embed ui/*
 var ui embed.FS
+
+type ticketResponse struct {
+	Ticket string `json:"ticket"`
+}
+
+type pilotError struct {
+	Error string `json:"error"`
+}
 
 func (p *Pilot) RegisterRoutes(router *gin.Engine, auth gin.HandlerFunc) {
 	if p == nil {
@@ -37,11 +46,28 @@ func (p *Pilot) RegisterRoutes(router *gin.Engine, auth gin.HandlerFunc) {
 	routes.GET("", func(ctx *gin.Context) {
 		ctx.Data(http.StatusOK, "text/html; charset=utf-8", index)
 	})
+	routes.GET("/guides/api-call.md", func(ctx *gin.Context) {
+		ctx.Data(http.StatusOK, "text/markdown; charset=utf-8", []byte(docs.CallGuide))
+	})
+	routes.GET("/guides/discador-externo.md", func(ctx *gin.Context) {
+		ctx.Data(http.StatusOK, "text/markdown; charset=utf-8", []byte(docs.ExternalDialerGuide))
+	})
 	routes.StaticFS("/ui", http.FS(assets))
 	routes.POST("/ticket", auth, p.ticket)
 	routes.GET("/socket", p.socket)
 }
 
+// @Summary Emitir ticket do piloto de chamadas
+// @Description Use a chave da instância habilitada no piloto. O ticket é de uso único e expira em 30 segundos. Envie o ticket na primeira mensagem JSON do WebSocket em /call/pilot/socket.
+// @Tags Call
+// @Produce json
+// @Param apikey header string true "Chave da instância"
+// @Success 200 {object} ticketResponse
+// @Failure 401 {object} pilotError "Chave inválida"
+// @Failure 404 {object} pilotError "Chamadas não habilitadas na instância"
+// @Failure 409 {object} pilotError "Sessão de controle em uso"
+// @Failure 503 {object} pilotError "Instância desconectada"
+// @Router /call/pilot/ticket [post]
 func (p *Pilot) ticket(ctx *gin.Context) {
 	value, _ := ctx.Get("instance")
 	instance, ok := value.(*instance_model.Instance)
@@ -50,7 +76,11 @@ func (p *Pilot) ticket(ctx *gin.Context) {
 		return
 	}
 
-	ticket, err := p.issueTicket(instance.Id)
+	p.respondTicket(ctx, instance)
+}
+
+func (p *Pilot) respondTicket(ctx *gin.Context, instance *instance_model.Instance) {
+	ticket, err := p.issueTicket(instance)
 	if err != nil {
 		status := http.StatusServiceUnavailable
 		switch {
@@ -62,9 +92,16 @@ func (p *Pilot) ticket(ctx *gin.Context) {
 		ctx.JSON(status, gin.H{"error": err.Error()})
 		return
 	}
-	ctx.JSON(http.StatusOK, gin.H{"ticket": ticket})
+	ctx.JSON(http.StatusOK, ticketResponse{Ticket: ticket})
 }
 
+// @Summary Abrir WebSocket de controle e áudio do piloto
+// @Description Envie o objeto JSON com ticket primeiro. Depois envie dial, answer, reject ou hangup. Os estados JSON incluem fase, número quando conhecido, horários e duração. Use direction com a fase ringing para distinguir a chamada recebida da chamada de saída que aguarda atendimento. O áudio usa PCM binário mono de 16 kHz, 16 bits little-endian, 960 amostras por quadro.
+// @Tags Call
+// @Success 101 "Switching Protocols"
+// @Failure 400 "Upgrade WebSocket obrigatório"
+// @Failure 403 "Origem do navegador recusada"
+// @Router /call/pilot/socket [get]
 func (p *Pilot) socket(ctx *gin.Context) {
 	upgrader := websocket.Upgrader{HandshakeTimeout: writeTimeout}
 	socket, err := upgrader.Upgrade(ctx.Writer, ctx.Request, nil)
