@@ -193,7 +193,7 @@ Para oferecer seleção no próprio discador, passe `loadInstances(signal)` devo
 | `isBusy`, `isOpen`, `isExpanded` | Indicam chamada ou ação em curso, sessão ou painel aberto e painel expandido |
 | `destroy()` | Encerra a sessão, libera o microfone e remove o discador |
 
-Com o discador conectado, uma entrada em `ringing` com `direction: "incoming"` abre o painel para **Atender** ou **Recusar**. Se o navegador perder a sessão, obtenha um ticket novo. Consulte `error` para mostrar falhas de comando e `ended` para encerrar a sessão visual e congelar a duração. Áudio requer que o usuário libere o microfone. Cada instância controla uma chamada individual de voz por vez.
+Com o discador conectado por uma ação do operador, uma entrada em `ringing` com `direction: "incoming"` abre o painel e toca um alerta no navegador. O toque para ao **Atender**, **Recusar**, no encerramento remoto ou na desconexão do discador. O navegador libera o toque na interação que conecta o discador. A conversa pede acesso ao microfone ao atender ou ligar. Se o navegador perder a sessão, obtenha um ticket novo. Consulte `error` para mostrar falhas de comando e `ended` para encerrar a sessão visual e congelar a duração. Cada instância controla uma chamada individual de voz por vez.
 
 ## Cliente JavaScript para interface própria
 

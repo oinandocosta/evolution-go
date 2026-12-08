@@ -18,6 +18,7 @@ function callTone(context, length, notes) {
 export class BrowserCallAudio {
     constructor() {
         this.current = null;
+        this.ringtone = null;
         this.deviceId = "";
         this.muted = false;
         this.inputRevision = 0;
@@ -91,6 +92,47 @@ export class BrowserCallAudio {
     setMuted(muted) {
         this.muted = muted;
         this.current?.stream?.getAudioTracks().forEach((track) => { track.enabled = !muted; });
+    }
+
+    // Prepare playback during the operator's click, before an incoming offer arrives.
+    prepareRingtone() {
+        if (!window.AudioContext) return;
+        try {
+            this.ringtone ??= { context: new AudioContext(), source: null };
+            const { context } = this.ringtone;
+            if (context.state !== "running") void context.resume().catch(() => {});
+        } catch {
+            // The call session remains usable if the browser cannot play alert tones.
+        }
+    }
+
+    setRingtone(enabled) {
+        const ringtone = this.ringtone;
+        if (!ringtone || !!ringtone.source === enabled) return;
+        if (!enabled) {
+            ringtone.source.stop();
+            ringtone.source.disconnect();
+            ringtone.source = null;
+            return;
+        }
+
+        const { context } = ringtone;
+        const source = context.createBufferSource();
+        source.buffer = callTone(context, 3, [
+            { offset: 0, duration: .18, frequency: 660 },
+            { offset: .28, duration: .18, frequency: 784 },
+        ]);
+        source.loop = true;
+        source.connect(context.destination);
+        source.start();
+        ringtone.source = source;
+    }
+
+    closeRingtone() {
+        if (!this.ringtone) return;
+        this.setRingtone(false);
+        void this.ringtone.context.close().catch(() => {});
+        this.ringtone = null;
     }
 
     setRingback(enabled) {

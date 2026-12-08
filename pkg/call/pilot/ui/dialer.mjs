@@ -85,6 +85,7 @@ export function mountCallDialer(container, { instanceId, instanceName, loadInsta
     }
 
     function render() {
+        media.setRingtone(!pending && incoming());
         const showInstancePicker = !!loadInstances && !state && !pending;
         const name = instance?.name || selectedName || "WhatsApp";
         fields.instance.textContent = name;
@@ -160,6 +161,7 @@ export function mountCallDialer(container, { instanceId, instanceName, loadInsta
 
     async function connect(enable = false) {
         if (!selectedId || pending || state || lifetime.signal.aborted) return;
+        media.prepareRingtone();
         const id = selectedId;
         const attempt = new AbortController();
         request = attempt;
@@ -211,6 +213,7 @@ export function mountCallDialer(container, { instanceId, instanceName, loadInsta
                     state = session = undefined;
                     pending = "";
                     media.stop();
+                    media.closeRingtone();
                     if (code !== 1000) showError("O discador perdeu a conexão com a instância.");
                     render();
                     if (restoreFocus) (loadInstances ? fields.instanceSelect : fields.connect).focus();
@@ -222,6 +225,7 @@ export function mountCallDialer(container, { instanceId, instanceName, loadInsta
         } finally {
             if (request === attempt) {
                 pending = "";
+                if (!session) media.closeRingtone();
                 render();
             }
         }
@@ -234,6 +238,7 @@ export function mountCallDialer(container, { instanceId, instanceName, loadInsta
         state = session = instance = undefined;
         pending = "";
         media.stop();
+        media.closeRingtone();
     }
 
     function selectInstance(id, name) {
@@ -300,6 +305,7 @@ export function mountCallDialer(container, { instanceId, instanceName, loadInsta
     function open(number) {
         if (typeof number === "string" && idle()) fields.number.value = number.slice(0, fields.number.maxLength);
         opened = true;
+        if (state) media.prepareRingtone();
         render();
         fields.minimize.focus();
         if (!state) {

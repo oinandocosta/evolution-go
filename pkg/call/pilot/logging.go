@@ -19,7 +19,7 @@ func (p *Pilot) WhatsAppLogger(instance *instance_model.Instance, base waLog.Log
 		Logger: base,
 		caller: &callerSignaling{
 			logger: base.Sub("MeowCallerPilot"),
-			send:   make(chan waBinary.Node, 4),
+			send:   make(chan waBinary.Node, maxCallerRelayProbes+2),
 		},
 	}
 }
@@ -72,6 +72,7 @@ func (l pilotCallLog) Write(data []byte) (int, error) {
 		l.Warnf("Raw call adapter could not be installed")
 	case "call rejected by server", "offer sent; media starts when the relay endpoint arrives",
 		"relay allocation arrived in call ack", "peer accepted outgoing call", "starting media",
+		"call terminated", "peer rejected call", "rekeyed media to answering device", "failed to rekey media to answering device",
 		"connecting media transport to relay", "relay DataChannel open", "sent STUN allocate",
 		"relay silent after allocate, no bytes back yet (allocate undelivered or rejected)",
 		"first RTP sent to relay, outbound media flowing",

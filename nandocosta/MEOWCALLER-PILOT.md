@@ -28,6 +28,8 @@ O servidor envia as fases, horários, duração, número quando conhecido e os c
 
 MeowCaller está fixado em `27a3c6b18657` para manter o mesmo cliente Whatsmeow do fork. A revisão traz um adaptador que precisa ser instalado antes da conexão. Faça os testes de voz após atualizar o Whatsmeow ou a revisão do MeowCaller. [Código do MeowCaller](https://github.com/purpshell/meowcaller/tree/27a3c6b18657614c9ec2ed16dfc497eff11de6ec)
 
+Em chamadas de saída, o adaptador anuncia o relay escolhido na oferta, informa o transporte ao aparelho que atendeu e responde às sondagens de latência indicando o relay da sessão de mídia. O log registra o reconhecimento de cada sinal pelo WhatsApp e os primeiros pacotes de áudio, sem exibir os endereços nem os identificadores envolvidos. [Negociação do relay](https://github.com/purpshell/meowcaller/pull/49)
+
 O **Dashboard** do Manager reúne as métricas. O item **Documentação** no menu abre `/manager/documentacao` com os guias VoIP e os links para o piloto, o Swagger e o API Tester. [Protocolo, contato e exemplo JavaScript](../docs/wiki/guias-api/api-call.md) · [Dashboard e relatórios](../docs/wiki/guias-api/api-dashboard.md)
 
 Para ligar e atender a partir de uma interface própria, use o controlador JavaScript e o gateway. Cada aplicativo decide qual operador recebe a oferta. [Configuração e exemplo para sistemas externos](../docs/wiki/guias-api/discador-externo.md)

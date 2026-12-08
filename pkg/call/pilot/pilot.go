@@ -49,10 +49,15 @@ type outgoingCall struct {
 	voiceCall
 	ringing  func(string) bool
 	accepted atomic.Bool
+	ended    atomic.Bool
 }
 
 func (c *outgoingCall) State() meowcaller.CallPhase {
 	phase := c.voiceCall.State()
+	if c.ended.Load() || phase == meowcaller.CallPhaseEnded {
+		c.ended.Store(true)
+		return meowcaller.CallPhaseEnded
+	}
 	switch phase {
 	case meowcaller.CallPhaseCalling, meowcaller.CallPhaseRinging, meowcaller.CallPhaseConnecting:
 		// The SDK can begin preparing the relay before the other phone answers.
@@ -156,6 +161,8 @@ func (p *Pilot) Attach(instance *instance_model.Instance, wa *whatsmeow.Client) 
 			}
 			outgoing := &outgoingCall{voiceCall: call, ringing: ringing}
 			call.OnPeerAccept(func() { outgoing.accepted.Store(true) })
+			// Late media callbacks can arrive after the phone ends the call.
+			call.OnEnd(func(string) { outgoing.ended.Store(true) })
 			return outgoing, nil
 		},
 	}

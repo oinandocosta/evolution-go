@@ -295,6 +295,28 @@ func TestAudioConnectionTimeoutStartsAfterAnswer(t *testing.T) {
 	}
 }
 
+func TestRemoteHangupEndsAnOutgoingCallThatIsStillConnecting(t *testing.T) {
+	underlying := newTestCall("remote-hangup", meowcaller.CallPhaseConnecting)
+	outgoing := &outgoingCall{voiceCall: underlying}
+	outgoing.accepted.Store(true)
+	_, _, router := newTestPilot(t, func(context.Context, string) (voiceCall, error) { return outgoing, nil })
+	server := httptest.NewServer(router)
+	defer server.Close()
+	ws := openConsole(t, server.URL, postTicket(t, server.URL, "pilot-fixture-key", http.StatusOK))
+	defer ws.Close()
+	waitPhase(t, ws, "idle")
+	sendCommand(t, ws, command{Action: "dial", Number: "+15550100001"})
+	waitPhase(t, ws, "connecting")
+
+	// Simulate the SDK's end callback followed by an already running media callback.
+	outgoing.ended.Store(true)
+	underlying.setPhase(meowcaller.CallPhaseActive)
+	ended := waitPhase(t, ws, "ended")
+	if ended.ConnectedAt != nil || ended.EndedAt == nil || ended.DurationSeconds != 0 {
+		t.Fatalf("a call ended before audio still reported connected media: %+v", ended)
+	}
+}
+
 func TestPilotTicketsRequireInstanceAndExpire(t *testing.T) {
 	pilot, session, router := newTestPilot(t, nil)
 	server := httptest.NewServer(router)
