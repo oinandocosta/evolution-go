@@ -242,7 +242,7 @@ As correções Laravel/PHP do Evolve Agentes — leitura de `data.url`, download
 
 ## Como incorporar futuras atualizações oficiais
 
-1. Manter em `RELEASE.json` a origem base conhecida. Na próxima release, registrar também o último commit upstream efetivamente incorporado e o novo intervalo revisado, sem substituir a base histórica nem criar um cadastro paralelo divergente. O esquema/nome desse registro deve ser decidido e validado com a mudança real.
+1. Consultar `upstream_release` em `RELEASE.json` para localizar a última tag oficial incorporada. `base_commit` registra a origem histórica do fork. A tag `0.7.3` foi incorporada por merge, com o commit oficial como ancestral.
 2. Buscar o histórico oficial e comparar o intervalo novo com a base incorporada. Separar correções já absorvidas oficialmente, propostas ainda abertas, alterações locais necessárias e funcionalidades novas não solicitadas. Usar o mapa de áreas acima para não perder adaptações sobre os mesmos arquivos.
 3. Antes de reaplicar uma correção, conferir se upstream já resolveu o caso e se o teste de regressão passa com a solução oficial. Quando absorvida, retirar a duplicação local com revisão explícita e preservar atribuição/rastreabilidade. Não reaplicar patches nem mesclar PRs indiscriminadamente.
 4. Escolher merge, rebase ou integração pontual a partir do diff e da estrutura reais. O processo não impõe um método universal. Resolver conflitos de negócio/contrato conscientemente; compilar sem conflito textual não prova compatibilidade.
@@ -252,6 +252,24 @@ As correções Laravel/PHP do Evolve Agentes — leitura de `data.url`, download
 8. Usar uma nova tag versionada para a nova release. Atualizar `VERSION`, metadados Docker e o manifesto canônico de forma consistente, com fontes, partes incorporadas/excluídas, dependências/schema, evidências e limites. Não recompilar e sobrescrever silenciosamente versões fixas publicadas.
 9. Publicar somente os artefatos testados, validar digests, as plataformas únicas do índice e pulls sem credenciais. Promover `latest` para o índice aprovado após os checks; manter as referências anteriores para retorno. Publicar `latest` não atualiza containers em execução.
 10. Para aplicar no destino, comparar a stack e alterar apenas a referência de imagem e configurações especificamente autorizadas. Preservar volumes, bancos, redes, ativação e sessões. Fazer backup proporcional antes de mudanças persistentes que alterem/removam dados/estrutura, conforme o efeito real. Depois conferir retomada e tráfego sem executar logout em lote ou mensagens não autorizadas.
+
+Para incorporar uma nova tag, trabalhe em uma branch criada a partir do `main` do fork. Se o clone só tiver `origin`, adicione a origem oficial com `git remote add upstream https://github.com/evolution-foundation/evolution-go.git`. Use em `TAG_ANTERIOR` a tag registrada no manifesto e em `NOVA_TAG` a release oficial escolhida.
+
+```sh
+git fetch --no-tags upstream tag TAG_ANTERIOR
+git fetch --no-tags upstream tag NOVA_TAG
+git log --oneline TAG_ANTERIOR..NOVA_TAG
+git diff --stat TAG_ANTERIOR NOVA_TAG
+git merge --no-ff --no-commit NOVA_TAG
+```
+
+Após resolver as sobreposições e passar os testes, registre o merge e confira a ancestralidade com `git merge-base --is-ancestor NOVA_TAG HEAD`. Atualize `upstream_release`, `VERSION` e os metadados Docker. O modo de build do workflow de publicação gera e verifica os candidatos AMD64 e ARM64 para revisão.
+
+### Chamadas de voz
+
+O fork já recebe os eventos de chamada e expõe `POST /call/reject`. O MeowCaller em `27a3c6b18657` compilou em um módulo isolado que recebe o mesmo `*whatsmeow.Client` da tag `0.7.3`. Em `59cb69003f2b`, `NewClient` exige `*hypermeow.Client`. A compilação mede a compatibilidade do construtor. A ligação e o áudio bidirecional ainda precisam de validação com duas contas de teste. [Código da revisão atual](https://github.com/purpshell/meowcaller/blob/59cb69003f2b08f104786cb2d36c94f59e792eaa/client.go)
+
+Em um piloto, o serviço `pkg/call` pode concentrar os controles e o estado por instância. O cliente de chamadas deve acompanhar a criação e o encerramento do cliente do WhatsApp em `pkg/whatsmeow/service`. A fala no CRM exige um canal de mídia bidirecional para o navegador. Fixe a revisão avaliada e mantenha a integração em commits próprios para revisá-la quando o Whatsmeow ou a Evolution GO mudarem.
 
 ## Pendências de validação e manutenção
 

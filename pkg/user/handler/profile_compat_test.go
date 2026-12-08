@@ -61,7 +61,7 @@ func profileCompatRequest(router *gin.Engine, method, path, body string) *httpte
 	return response
 }
 
-func TestBlocklistHTTPPreservesLegacyResponseAndSessionScope(t *testing.T) {
+func TestBlocklistHTTPIncludesBothFormatsAndPreservesSessionScope(t *testing.T) {
 	for _, operation := range []string{"block", "unblock", "list"} {
 		t.Run(operation, func(t *testing.T) {
 			calls := 0
@@ -73,14 +73,21 @@ func TestBlocklistHTTPPreservesLegacyResponseAndSessionScope(t *testing.T) {
 				if operation != "list" && (data == nil || data.Number == "") {
 					t.Fatal("missing contact target")
 				}
-				return &user_service.Blocklist{DHash: "fresh", JIDs: []types.JID{types.NewJID("14155550100", types.DefaultUserServer), types.NewJID("123", types.HiddenUserServer)}}, nil
+				pn := types.NewJID("14155550100", types.DefaultUserServer)
+				lid := types.NewJID("123", types.HiddenUserServer)
+				return &user_service.Blocklist{
+					DHash:          "fresh",
+					JIDs:           []types.JID{pn},
+					AddressingMode: "lid",
+					Items:          []types.BlocklistItem{{LID: lid, PN: pn, Active: true}},
+				}, nil
 			}}
 			method, path := http.MethodPost, "/user/"+operation
 			if operation == "list" {
 				method, path = http.MethodGet, "/user/blocklist"
 			}
 			response := profileCompatRequest(profileCompatRouter(service), method, path, `{"number":"14155550100","instanceId":"different-instance"}`)
-			want := `{"data":{"DHash":"fresh","JIDs":["14155550100@s.whatsapp.net","123@lid"]},"message":"success"}`
+			want := `{"data":{"DHash":"fresh","JIDs":["14155550100@s.whatsapp.net"],"AddressingMode":"lid","Items":[{"LID":"123@lid","PN":"14155550100@s.whatsapp.net","Active":true}]},"message":"success"}`
 			if response.Code != http.StatusOK || strings.TrimSpace(response.Body.String()) != want || calls != 1 {
 				t.Fatalf("status=%d body=%s calls=%d", response.Code, response.Body.String(), calls)
 			}

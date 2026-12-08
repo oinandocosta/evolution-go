@@ -11,6 +11,7 @@ A variante ARM64 passou nos testes Go, vet, race e 43 testes de runtime em runne
 - [Todas as alterações, PRs de origem, testes e limites](nandocosta/TRANSPARENCIA.md).
 - [Preparação e validação ARM64](nandocosta/ARM64.md).
 - [Como incorporar futuras atualizações oficiais](nandocosta/TRANSPARENCIA.md#como-incorporar-futuras-atualizações-oficiais).
+- [Candidata 0.7.3-nc.1](nandocosta/README.md#candidata-073-nc1).
 
 Atualizar uma tag no Docker Hub não altera containers em execução. Ao aplicar uma nova imagem, preserve as configurações, bancos, volumes e credenciais existentes e confira a retomada das sessões. Os comandos e links abaixo pertencem à documentação original; para o estado e as diferenças deste fork, consulte os documentos acima.
 

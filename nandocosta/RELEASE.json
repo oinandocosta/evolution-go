@@ -1,9 +1,14 @@
 {
-  "version": "0.7.2-nc.6",
-  "image": "nandocosta/evolution-go:0.7.2-nc.6",
+  "version": "0.7.3-nc.1",
+  "image": "nandocosta/evolution-go:0.7.3-nc.1",
   "visibility": "public",
   "upstream": "https://github.com/evolution-foundation/evolution-go",
   "base_commit": "9337afc47e10b86cc896a6f432240e40fee95dd1",
+  "upstream_release": {
+    "tag": "0.7.3",
+    "commit": "80d7c72c0727e091425d10f5654b7ccf07e01abe",
+    "previous_tag": "0.7.2"
+  },
   "handshake_sources": [
     227,
     229,
@@ -30,15 +35,16 @@
     "Synchronized QR rotation with pairing completion and connection generation cleanup",
     "QR expiration stops the unpaired socket without revoking WhatsApp credentials",
     "Raw QR credentials and full pairing instance records are omitted from console logs",
-    "Keep the legacy blocklist DHash/JIDs response while using the new LID-aware WhatsMeow API",
+    "Expose the official blocklist AddressingMode and Items alongside legacy DHash/JIDs",
     "Adapt profile About text to SetStatusInput without adding emoji or a custom duration",
     "Rotate ADV secrets on the current QR worker without logout, generation replacement or QR count exhaustion",
     "Distinguish missing profile pictures (404) and WhatsApp-denied queries (403) from real query failures (500) with stable public codes",
-    "Record sanitized avatar failure categories and numeric IQ status without phones, URLs, tokens or raw upstream errors"
+    "Record sanitized avatar failure categories and numeric IQ status without phones, URLs, tokens or raw upstream errors",
+    "Apply the official 60-second auth store upgrade deadline and one SQLite auth connection through the existing shared service holder"
   ],
   "paired_account_validation": "pending",
   "production_deployed": false,
-  "previous_release": "0.7.2-nc.5",
+  "previous_release": "0.7.2-nc.6",
   "partial_prs": {
     "237": {
       "commit": "5802932eec45e216433555daf801679224b13b32",
@@ -69,6 +75,7 @@
   },
   "dependency_upgrade": {
     "module": "go.mau.fi/whatsmeow",
+    "introduced_in": "0.7.2-nc.5",
     "from": "v0.0.0-20260720135917-a2381054887e",
     "to": "v0.0.0-20261102152715-54038813c47f",
     "go_minimum": "1.26.0",

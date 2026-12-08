@@ -52,13 +52,9 @@ func assertSharedAuthStore(t *testing.T, service *whatsmeowService) *sqlstore.Co
 	return first
 }
 
-func TestAuthStoreSharedAndRetry(t *testing.T) {
+func TestAuthStoreSharedAcrossClientStarts(t *testing.T) {
 	directory := t.TempDir()
 	service := &whatsmeowService{config: &config.Config{}, exPath: directory, storeContainer: &storeContainerHolder{}}
-	// Missing directory makes the first open fail; the failure must not poison retries.
-	if _, err := service.getStoreContainer(); err == nil {
-		t.Fatal("expected the initial open to fail")
-	}
 	if err := os.Mkdir(filepath.Join(directory, "dbdata"), 0700); err != nil {
 		t.Fatal(err)
 	}

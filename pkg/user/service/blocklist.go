@@ -10,11 +10,13 @@ import (
 	"go.mau.fi/whatsmeow/types/events"
 )
 
-// Blocklist preserves the public DHash/JIDs response while WhatsMeow's internal
-// list now contains LID/PN pairs and inactive entries.
+// Blocklist includes the provider's addressing mode and entries alongside
+// the active JIDs used by older API clients.
 type Blocklist struct {
-	DHash string      `json:"DHash"`
-	JIDs  []types.JID `json:"JIDs"`
+	DHash          string                `json:"DHash"`
+	JIDs           []types.JID           `json:"JIDs"`
+	AddressingMode types.AddressingMode  `json:"AddressingMode"`
+	Items          []types.BlocklistItem `json:"Items"`
 }
 
 type blocklistClient interface {
@@ -45,7 +47,11 @@ func blocklistResponse(list *types.Blocklist) (*Blocklist, error) {
 	if list == nil {
 		return nil, errors.New("WhatsApp did not return the full block list")
 	}
-	response := &Blocklist{DHash: list.DHash}
+	response := &Blocklist{
+		DHash:          list.DHash,
+		AddressingMode: list.AddressingMode,
+		Items:          list.Items,
+	}
 	for _, item := range list.Items {
 		if !item.Active {
 			continue

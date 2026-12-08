@@ -21,7 +21,6 @@ import (
 	"golang.org/x/image/webp"
 	"google.golang.org/protobuf/proto"
 
-	_ "github.com/lib/pq"
 	"github.com/patrickmn/go-cache"
 	"go.mau.fi/whatsmeow"
 	"go.mau.fi/whatsmeow/appstate"
@@ -326,19 +325,31 @@ func (w *whatsmeowService) getStoreContainer() (*sqlstore.Container, error) {
 	}
 
 	var container *sqlstore.Container
-	var err error
+	var sqliteDB *sql.DB
 	if w.config.PostgresAuthDB != "" {
 		if w.authDB == nil {
 			return nil, fmt.Errorf("postgres auth DB handle is nil")
 		}
 		container = sqlstore.NewWithDB(w.authDB, "postgres", dbLog)
-		err = container.Upgrade(context.Background())
 	} else {
 		dsn := fmt.Sprintf("file:%s/dbdata/main.db?_pragma=foreign_keys(1)&_busy_timeout=5000&cache=shared&mode=rwc&_journal_mode=WAL", w.exPath)
-		container, err = sqlstore.New(context.Background(), "sqlite", dsn, dbLog)
+		var err error
+		sqliteDB, err = sql.Open("sqlite", dsn)
+		if err != nil {
+			return nil, fmt.Errorf("failed to open auth database: %w", err)
+		}
+		// The SQLite driver does not enable WAL with this DSN. Share one connection.
+		sqliteDB.SetMaxOpenConns(1)
+		container = sqlstore.NewWithDB(sqliteDB, "sqlite", dbLog)
 	}
-	if err != nil {
-		return nil, err
+
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	if err := container.Upgrade(ctx); err != nil {
+		if sqliteDB != nil {
+			_ = sqliteDB.Close()
+		}
+		return nil, fmt.Errorf("failed to upgrade auth database: %w", err)
 	}
 
 	w.storeContainer.container = container

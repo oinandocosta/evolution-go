@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"reflect"
+	"slices"
 	"testing"
 
 	instance_model "github.com/evolution-foundation/evolution-go/pkg/instance/model"
@@ -26,7 +28,7 @@ func (f blocklistClientFake) UpdateBlocklist(ctx context.Context, jid types.JID,
 	return f.update(ctx, jid, action, dhash)
 }
 
-func TestBlocklistPreservesLegacyJSONAndFiltersInactiveItems(t *testing.T) {
+func TestBlocklistIncludesProviderFieldsAndPreservesLegacyJIDs(t *testing.T) {
 	list := &types.Blocklist{
 		AddressingMode: types.AddressingMode("lid"),
 		DHash:          "server-hash",
@@ -50,9 +52,19 @@ func TestBlocklistPreservesLegacyJSONAndFiltersInactiveItems(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `{"DHash":"server-hash","JIDs":["14155550100@s.whatsapp.net","200@lid","400@lid","14155550500@s.whatsapp.net"]}`
-	if string(encoded) != want {
-		t.Fatalf("JSON contract changed: got %s want %s", encoded, want)
+	var decoded struct {
+		types.Blocklist
+		JIDs []string
+	}
+	if err := json.Unmarshal(encoded, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(decoded.Blocklist, *list) {
+		t.Fatalf("provider fields changed: %s", encoded)
+	}
+	want := []string{"14155550100@s.whatsapp.net", "200@lid", "400@lid", "14155550500@s.whatsapp.net"}
+	if !slices.Equal(decoded.JIDs, want) {
+		t.Fatalf("legacy JIDs: got %v want %v", decoded.JIDs, want)
 	}
 	if list.Items[0].PN.User != "+14155550100" || list.Items[0].PN.Device != 4 || len(list.Items) != 7 {
 		t.Fatal("response conversion mutated the provider's list")
@@ -61,8 +73,11 @@ func TestBlocklistPreservesLegacyJSONAndFiltersInactiveItems(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	encoded, _ = json.Marshal(empty)
-	if string(encoded) != `{"DHash":"empty","JIDs":null}` {
+	encoded, err = json.Marshal(empty)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(encoded) != `{"DHash":"empty","JIDs":null,"AddressingMode":"","Items":null}` {
 		t.Fatalf("empty-list contract changed: %s", encoded)
 	}
 }

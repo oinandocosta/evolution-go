@@ -1,4 +1,14 @@
-# Evolution GO — nandocosta 0.7.2-nc.6
+# Evolution GO do nandocosta
+
+## Candidata 0.7.3-nc.1
+
+O histórico integra a tag oficial `0.7.3`. O fork já usava o Whatsmeow `54038813c47f`, o schema 16 e o pool PostgreSQL compartilhado. A integração traz o registro explícito do driver PostgreSQL, o prazo de 60 segundos para preparar o armazenamento de autenticação e o limite de uma conexão para o armazenamento SQLite. [Release oficial](https://github.com/evolution-foundation/evolution-go/releases/tag/0.7.3)
+
+`POST /user/block`, `POST /user/unblock` e `GET /user/blocklist` retornam `AddressingMode` e `Items`, incluindo as entradas inativas informadas pelo provedor. `DHash` e `JIDs` continuam disponíveis para os consumidores atuais. O manifesto registra a origem e a versão candidata. [Manifesto](RELEASE.json)
+
+O build local AMD64 passou na suíte Go, no vet, no detector de corridas e nos 43 testes de mídia na imagem final. Em PostgreSQL descartável, 64 inicializações reutilizaram o pool e a candidata abriu três sessões sintéticas no schema 16. A nc.6 voltou a ler a mesma amostra. Os pacotes de configuração, usuário e Whatsmeow também passaram sob emulação ARM64. A execução ARM64 nativa da candidata e os testes com contas reais continuam pendentes.
+
+## Publicada 0.7.2-nc.6
 
 Versão publicada baseada na nc.5 para corrigir o tratamento de consultas de foto. WhatsMeow, Go, dependências, autenticação, configurações e modelo de conexão permanecem os mesmos da nc.5. Esta release não acrescenta migrações ao schema 16.
 
