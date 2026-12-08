@@ -19,7 +19,7 @@ func (p *Pilot) WhatsAppLogger(instance *instance_model.Instance, base waLog.Log
 		Logger: base,
 		caller: &callerSignaling{
 			logger: base.Sub("MeowCallerPilot"),
-			send:   make(chan waBinary.Node, maxCallerRelayProbes+2),
+			send:   make(chan waBinary.Node, 8),
 		},
 	}
 }
@@ -60,8 +60,10 @@ type pilotCallLog struct{ waLog.Logger }
 
 func (l pilotCallLog) Write(data []byte) (int, error) {
 	var event struct {
-		Message string `json:"message"`
-		Error   string `json:"error"`
+		Message   string `json:"message"`
+		Error     string `json:"error"`
+		Connected int    `json:"connected"`
+		Offered   int    `json:"offered"`
 	}
 	if json.Unmarshal(data, &event) != nil {
 		return len(data), nil
@@ -70,6 +72,10 @@ func (l pilotCallLog) Write(data []byte) (int, error) {
 	switch event.Message {
 	case "raw call adapter is unavailable":
 		l.Warnf("Raw call adapter could not be installed")
+	case "relay fanout established":
+		l.Infof("Call media relays opened: connected=%d offered=%d", event.Connected, event.Offered)
+	case "relay connect failed; continuing without it":
+		l.Warnf("An offered call media relay could not be opened")
 	case "call rejected by server", "offer sent; media starts when the relay endpoint arrives",
 		"relay allocation arrived in call ack", "peer accepted outgoing call", "starting media",
 		"call terminated", "peer rejected call", "rekeyed media to answering device", "failed to rekey media to answering device",
@@ -83,6 +89,8 @@ func (l pilotCallLog) Write(data []byte) (int, error) {
 		switch {
 		case strings.Contains(event.Error, "relay connect timed out"):
 			l.Warnf("Media stopped: relay connection timed out")
+		case strings.Contains(event.Error, "no relay reachable"):
+			l.Warnf("Media stopped: no relay reachable")
 		case strings.Contains(event.Error, "no usable endpoint"):
 			l.Warnf("Media stopped: relay has no usable endpoint")
 		case strings.Contains(event.Error, "relay token"):

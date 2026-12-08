@@ -2,6 +2,9 @@ module github.com/evolution-foundation/evolution-go
 
 go 1.26.0
 
+// MeowCaller PR #26 opens all offered media relays for 1:1 calls.
+replace github.com/purpshell/meowcaller => github.com/pedrobartolini/meowcaller v0.0.0-20260814015437-340c88942287
+
 require (
 	github.com/DATA-DOG/go-sqlmock v1.5.2
 	github.com/chai2010/webp v1.1.1

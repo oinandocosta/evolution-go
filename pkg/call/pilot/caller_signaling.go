@@ -19,7 +19,6 @@ import (
 // callerSignaling completes the relay negotiation for 1:1 calls that this
 // pilot starts. The MeowCaller engine still manages the call and the audio.
 // https://github.com/oxidezap/whatsapp-rust/pull/1794
-// https://github.com/purpshell/meowcaller/pull/49
 type callerSignaling struct {
 	logger waLog.Logger
 	send   chan waBinary.Node
@@ -29,29 +28,14 @@ type callerSignaling struct {
 }
 
 type outgoingOffer struct {
-	stanzaID     string
-	callID       string
-	creator      types.JID
-	peer         types.JID
-	answerer     types.JID
-	acked        bool
-	ringing      bool
-	relayName    string
-	relayAddress []byte
-	probes       map[callerRelayProbe]bool
-	signals      map[string]string
-}
-
-const (
-	selectedRelayLatency = 20
-	unusedRelayLatency   = 1500
-	maxCallerRelayProbes = 32
-)
-
-type callerRelayProbe struct {
-	from    types.JID
-	name    string
-	address [6]byte
+	stanzaID string
+	callID   string
+	creator  types.JID
+	peer     types.JID
+	answerer types.JID
+	acked    bool
+	ringing  bool
+	signals  map[string]string
 }
 
 func attachCallerSignaling(ctx context.Context, wa *whatsmeow.Client) func() {
@@ -66,8 +50,6 @@ func attachCallerSignaling(ctx context.Context, wa *whatsmeow.Client) func() {
 			caller.preAccept(event.CallID, event.From)
 		case *events.CallAccept:
 			caller.accept(event.CallID, event.From)
-		case *events.CallRelayLatency:
-			caller.observeRelayLatency(event)
 		case *events.CallTerminate:
 			caller.end(event.CallID)
 		case *events.CallReject:
@@ -154,8 +136,6 @@ func (s *callerSignaling) observeAck(node *waBinary.Node) {
 	call.acked = true
 	if endpoint, address := callerRelayEndpoint(relay); len(address) != 0 {
 		ep := endpoint.AttrGetter()
-		call.relayName = ep.OptionalString("relay_name")
-		call.relayAddress = bytes.Clone(address)
 		rtt, err := strconv.ParseUint(ep.OptionalString("c2r_rtt"), 10, 24)
 		if err != nil {
 			rtt = 40
@@ -165,70 +145,13 @@ func (s *callerSignaling) observeAck(node *waBinary.Node) {
 			To:           call.peer,
 			CallCreator:  call.creator,
 			LatencyMs:    uint32(rtt),
-			RelayName:    call.relayName,
-			AddressBytes: call.relayAddress,
+			RelayName:    ep.OptionalString("relay_name"),
+			AddressBytes: bytes.Clone(address),
 			Devices:      offerAckDevices(node, call.peer),
 		}))
 	}
 	if !call.answerer.IsEmpty() {
 		s.enqueueTransport(*call)
-	}
-	for probe := range call.probes {
-		s.replyToRelayProbe(call, probe)
-	}
-}
-
-func (s *callerSignaling) observeRelayLatency(event *events.CallRelayLatency) {
-	if event.CallID == "" || event.Data == nil || !event.GroupJID.IsEmpty() {
-		return
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	call := &s.call
-	if event.CallID != call.callID || event.From.ToNonAD() != call.peer.ToNonAD() ||
-		event.CallCreator.ToNonAD() != call.creator.ToNonAD() {
-		return
-	}
-	if call.probes == nil {
-		call.probes = make(map[callerRelayProbe]bool)
-	}
-	for _, candidate := range event.Data.GetChildrenByTag("te") {
-		address := relayAddressBytes(candidate)
-		if len(address) != 6 {
-			continue
-		}
-		probe := callerRelayProbe{from: event.From, name: candidate.AttrGetter().OptionalString("relay_name"), address: [6]byte(address)}
-		if _, known := call.probes[probe]; !known {
-			if len(call.probes) == maxCallerRelayProbes {
-				continue
-			}
-			call.probes[probe] = false
-		}
-		s.replyToRelayProbe(call, probe)
-	}
-}
-
-func (s *callerSignaling) replyToRelayProbe(call *outgoingOffer, probe callerRelayProbe) {
-	if len(call.relayAddress) == 0 || call.probes[probe] {
-		return
-	}
-	// The media session is already bound to the relay picked from the offer ACK.
-	// Tell the answering device which candidate is usable by this session.
-	latency := uint32(unusedRelayLatency)
-	if bytes.Equal(probe.address[:], call.relayAddress) || (probe.name != "" && probe.name == call.relayName) {
-		latency = selectedRelayLatency
-	}
-	sent := s.enqueue(signaling.BuildRelayLatency(&signaling.RelayLatencyParams{
-		CallID:       call.callID,
-		To:           probe.from,
-		CallCreator:  call.creator,
-		LatencyMs:    latency,
-		RelayName:    probe.name,
-		AddressBytes: probe.address[:],
-	}))
-	call.probes[probe] = sent
-	if sent {
-		s.logger.Infof("Outbound relay probe answered: selected=%t", latency == selectedRelayLatency)
 	}
 }
 
@@ -323,8 +246,8 @@ func relayAddressBytes(node waBinary.Node) []byte {
 	}
 }
 
-// Match the pinned MeowCaller's outbound endpoint order so the signaled relay
-// is the same one that its media transport connects to.
+// Announce the first endpoint in MeowCaller's outbound order. The engine can
+// carry media on the other offered endpoints if the phone selects one of them.
 func callerRelayEndpoint(relay waBinary.Node) (waBinary.Node, []byte) {
 	var preferred waBinary.Node
 	var address []byte

@@ -3,6 +3,7 @@ package pilot
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"strconv"
 	"testing"
 	"time"
@@ -12,7 +13,6 @@ import (
 	"github.com/purpshell/meowcaller/signaling"
 	waBinary "go.mau.fi/whatsmeow/binary"
 	"go.mau.fi/whatsmeow/types"
-	"go.mau.fi/whatsmeow/types/events"
 	waLog "go.mau.fi/whatsmeow/util/log"
 )
 
@@ -154,70 +154,21 @@ func TestCallerSendsLatencyThenTransportForItsOwnOffer(t *testing.T) {
 	}
 }
 
-func TestCallerRepliesToRelayProbesUsingTheAllocatedRelay(t *testing.T) {
-	const callID = "outbound-audio"
-	self := types.NewJID("123", types.HiddenUserServer)
-	peer := types.NewJID("456", types.HiddenUserServer)
-	device := peer
-	device.Device = 2
-	caller := &callerSignaling{
-		logger: waLog.Noop,
-		send:   make(chan waBinary.Node, 4),
-		call:   outgoingOffer{stanzaID: "offer", callID: callID, peer: peer, creator: self},
+func TestRelayLogReportsOnlyConnectionCounts(t *testing.T) {
+	var output bytes.Buffer
+	writer := pilotCallLog{relayLogRecorder{Logger: waLog.Noop, output: &output}}
+	line := []byte(`{"message":"relay fanout established","connected":2,"offered":3,"relays":["relay-a","relay-b"],"call_id":"private-call"}`)
+	_, _ = writer.Write(line)
+	if got := output.String(); got != "Call media relays opened: connected=2 offered=3" {
+		t.Fatalf("unexpected relay log: %q", got)
 	}
-	selected := []byte{192, 0, 2, 3, 13, 150}
-	other := []byte{192, 0, 2, 4, 13, 150}
-	probe := &events.CallRelayLatency{
-		BasicCallMeta: types.BasicCallMeta{From: device, CallCreator: self, CallID: callID},
-		Data: &waBinary.Node{Tag: "relaylatency", Content: []waBinary.Node{
-			{Tag: "te", Attrs: waBinary.Attrs{"relay_name": "allocated"}, Content: selected},
-			{Tag: "te", Attrs: waBinary.Attrs{"relay_name": "unused"}, Content: other},
-		}},
-	}
-	caller.observeRelayLatency(probe)
-	if len(caller.send) != 0 {
-		t.Fatal("answered a remote probe before selecting a relay")
-	}
-	caller.observeAck(&waBinary.Node{
-		Tag: "ack", Attrs: waBinary.Attrs{"id": "offer", "class": "call"},
-		Content: []waBinary.Node{{Tag: "relay", Attrs: waBinary.Attrs{"call-id": callID}, Content: []waBinary.Node{
-			{Tag: "te2", Attrs: waBinary.Attrs{"relay_name": "allocated", "c2r_rtt": "37"}, Content: string(selected)},
-		}}},
-	})
-	if len(caller.send) != 3 {
-		t.Fatalf("expected the offer advertisement and two probe replies, got %d", len(caller.send))
-	}
-	first := <-caller.send
-	firstRelay := first.GetChildByTag("relaylatency", "te")
-	if first.AttrGetter().OptionalJIDOrEmpty("to") != peer ||
-		firstRelay.AttrGetter().OptionalString("latency") != signaling.EncodeLatency(37) {
-		t.Fatal("the initial relay advertisement must still use the ACK's RTT")
-	}
-	replies := map[string]string{}
-	for len(caller.send) != 0 {
-		reply := <-caller.send
-		latency := reply.GetChildByTag("relaylatency")
-		if reply.AttrGetter().OptionalJIDOrEmpty("to") != device || latency.AttrGetter().OptionalString("call-id") != callID {
-			t.Fatal("the probe reply did not go to the matching caller device and call")
-		}
-		candidate := latency.GetChildByTag("te")
-		attrs := candidate.AttrGetter()
-		replies[attrs.OptionalString("relay_name")] = attrs.OptionalString("latency")
-	}
-	if replies["allocated"] != signaling.EncodeLatency(selectedRelayLatency) || replies["unused"] != signaling.EncodeLatency(unusedRelayLatency) {
-		t.Fatalf("the probe replies did not prefer the existing media route: %v", replies)
-	}
-	caller.observeRelayLatency(probe)
-	probe.CallID = "stale-call"
-	caller.observeRelayLatency(probe)
-	if len(caller.send) != 0 {
-		t.Fatal("duplicate or stale probes triggered a new signal")
-	}
-	probe.CallID = callID
-	probe.From.Device = 3
-	probe.From.User = "999"
-	caller.observeRelayLatency(probe)
-	if len(caller.send) != 0 {
-		t.Fatal("a different account affected the session's relay")
-	}
+}
+
+type relayLogRecorder struct {
+	waLog.Logger
+	output *bytes.Buffer
+}
+
+func (r relayLogRecorder) Infof(format string, args ...any) {
+	fmt.Fprintf(r.output, format, args...)
 }
