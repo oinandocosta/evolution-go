@@ -5,11 +5,11 @@
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Evolution GO Manager</title>
-    <script type="module" crossorigin src="/assets/index-B7iM18f_.js?v=voip-navigation"></script>
+    <script type="module" crossorigin src="/assets/index-B7iM18f_.js?v=manager-metrics-credit"></script>
     <link rel="stylesheet" crossorigin href="/assets/index-B6NZfWVh.css">
-    <link rel="stylesheet" href="/assets/evolution-dashboard.css?v=dashboard-charts">
+    <link rel="stylesheet" href="/assets/evolution-dashboard.css?v=manager-metrics-credit">
     <link rel="stylesheet" href="/call/pilot/ui/dialer.css">
-    <script src="/assets/evolution-dashboard.js?v=dashboard-charts" defer></script>
+    <script src="/assets/evolution-dashboard.js?v=manager-metrics-credit" defer></script>
     <script type="module" src="/assets/evolution-calls.js?v=instance-connect"></script>
   </head>
   <body>
@@ -52,19 +52,19 @@
 
           <dl class="evogo-metrics" aria-label="Situação atual das instâncias">
             <div class="evogo-card" data-slot="card">
-              <dt>Instâncias <svg aria-hidden="true"><use href="#evogo-icon-phone"/></svg></dt>
+              <dt><span class="evogo-metric-icon" aria-hidden="true"><svg><use href="#evogo-icon-phone"/></svg></span>Instâncias</dt>
               <dd data-field="total">–</dd><dd class="evogo-note" data-field="channels-summary">Canais configurados</dd>
             </div>
-            <div class="evogo-card" data-slot="card">
-              <dt>Conectadas <svg class="evogo-online" aria-hidden="true"><use href="#evogo-icon-online"/></svg></dt>
+            <div class="evogo-card evogo-metric-online" data-slot="card">
+              <dt><span class="evogo-metric-icon" aria-hidden="true"><svg><use href="#evogo-icon-online"/></svg></span>Conectadas</dt>
               <dd data-field="online">–</dd><dd class="evogo-note" data-field="online-summary">Instâncias com sessão ativa</dd>
             </div>
-            <div class="evogo-card" data-slot="card">
-              <dt>Desconectadas <svg aria-hidden="true"><use href="#evogo-icon-offline"/></svg></dt>
+            <div class="evogo-card evogo-metric-offline" data-slot="card">
+              <dt><span class="evogo-metric-icon" aria-hidden="true"><svg><use href="#evogo-icon-offline"/></svg></span>Desconectadas</dt>
               <dd data-field="disconnected">–</dd><dd class="evogo-note">Instâncias pareadas</dd>
             </div>
-            <div class="evogo-card" data-slot="card">
-              <dt>A parear <svg aria-hidden="true"><use href="#evogo-icon-pair"/></svg></dt>
+            <div class="evogo-card evogo-metric-unpaired" data-slot="card">
+              <dt><span class="evogo-metric-icon" aria-hidden="true"><svg><use href="#evogo-icon-pair"/></svg></span>A parear</dt>
               <dd data-field="unpaired">–</dd><dd class="evogo-note">Sem conta vinculada</dd>
             </div>
           </dl>

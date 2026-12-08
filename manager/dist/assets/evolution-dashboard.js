@@ -291,8 +291,8 @@
     }
 
     function updateManager() {
-        const footer = root.querySelector(".mt-auto.p-4.border-t.border-sidebar-border");
-        if (creditTemplate && footer?.firstElementChild?.textContent === "Evolution GO" && !footer.querySelector("[data-evogo-credit]")) {
+        const footer = root.querySelector("[data-evogo-credit-host]");
+        if (creditTemplate && footer && !footer.querySelector("[data-evogo-credit]")) {
             footer.append(creditTemplate.content.cloneNode(true));
         }
 

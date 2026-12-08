@@ -22,6 +22,13 @@
 .evogo-manager-credit-text { display: grid; gap: .125rem; min-width: 0; color: var(--muted-foreground); font-size: .6875rem; line-height: 1.2; }
 .evogo-manager-credit-text strong { color: var(--sidebar-foreground); font-size: .8125rem; font-weight: 600; }
 .evogo-manager-credit:hover strong { text-decoration: underline; text-underline-offset: 2px; }
+[data-evogo-credit-host="login"] .evogo-manager-credit {
+    width: fit-content;
+    max-width: 100%;
+    margin: .75rem auto 0;
+    padding-inline: .5rem;
+    text-align: start;
+}
 
 @media (min-width: 48rem) {
     #root .evogo-mobile-documentation { display: none; }
@@ -65,9 +72,24 @@
 .evogo-card-body { padding: 1rem; }
 .evogo-metrics { display: grid; gap: 1.5rem; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .evogo-metrics > div { padding: 1rem; }
-.evogo-metrics dt { display: flex; align-items: center; justify-content: space-between; gap: .5rem; font-size: .875rem; font-weight: 500; }
-.evogo-metrics svg { color: var(--muted-foreground); }
-.evogo-metrics svg.evogo-online { color: var(--primary); }
+.evogo-metrics dt { display: flex; align-items: center; gap: .625rem; font-size: .875rem; font-weight: 550; }
+.evogo-metric-icon {
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    flex: none;
+    border: 1px solid color-mix(in oklab, var(--evogo-metric-accent, var(--muted-foreground)) 24%, var(--sidebar-border));
+    border-radius: var(--radius-md, 8px);
+    background: color-mix(in oklab, var(--evogo-metric-accent, var(--muted-foreground)) 12%, var(--sidebar));
+    color: var(--evogo-metric-accent, var(--muted-foreground));
+}
+[data-evogo-manager-content] .evogo-metric-icon svg { width: 1.125rem; height: 1.125rem; }
+.evogo-metric-online { --evogo-metric-accent: color-mix(in oklab, var(--primary) 78%, var(--foreground)); }
+.evogo-metric-offline { --evogo-metric-accent: var(--destructive-foreground); }
+.evogo-metric-unpaired { --evogo-metric-accent: color-mix(in oklab, var(--chart-5) 70%, var(--foreground)); }
+.dark .evogo-metric-online { --evogo-metric-accent: var(--primary); }
+.dark .evogo-metric-unpaired { --evogo-metric-accent: var(--chart-3); }
 .evogo-metrics dd:not(.evogo-note) { display: block; margin-top: .375rem; font-size: 1.6rem; font-weight: 650; font-variant-numeric: tabular-nums; }
 .evogo-note { overflow-wrap: anywhere; }
 .evogo-analytics { display: grid; gap: 1.5rem; grid-template-columns: minmax(0, 2fr) minmax(14rem, 1fr); }
@@ -191,4 +213,7 @@
     .evogo-card-body, .evogo-card-header, .evogo-metrics > div { padding: .75rem; }
     .evogo-page-actions, .evogo-actions { gap: .5rem; }
     .evogo-metrics dt { overflow-wrap: anywhere; }
+}
+@media (max-width: 420px) {
+    .evogo-metrics dt { flex-direction: column; align-items: flex-start; gap: .5rem; }
 }

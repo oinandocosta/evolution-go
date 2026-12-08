@@ -34,7 +34,9 @@ Para ligar e atender a partir de uma interface própria, use o controlador JavaS
 
 ## Atualizar o Manager
 
-O fork distribui o Manager compilado em `manager/dist`. Ao incorporar um bundle novo do upstream, confira a montagem do dashboard na página inicial e execute uma consulta no API Tester. O bundle atual converte `AxiosHeaders` com `toJSON()` antes de listar os cabeçalhos da resposta. Se o upstream ainda chamar `forEach()` nesses cabeçalhos, reaplique a conversão e atualize a URL do bundle no HTML para renovar o cache.
+O fork distribui o Manager compilado em `manager/dist`. Ao incorporar um bundle novo do upstream, preserve o item de navegação e a rota `/manager/documentacao`. O Dashboard e o guia são montados em `data-evogo-page`, e o crédito compartilhado é montado em `data-evogo-credit-host` no menu e no login. Os templates e as URLs dos assets estão em `manager/dist/index.html`. Confira no navegador o espaçamento até o fim do relatório, a navegação e o discador durante a troca de tela.
+
+Execute também uma consulta no API Tester. O bundle atual converte `AxiosHeaders` com `toJSON()` antes de listar os cabeçalhos da resposta. Se o upstream ainda chamar `forEach()` nesses cabeçalhos, reaplique a conversão e atualize a URL do bundle no HTML para renovar o cache.
 
 ## Correções do upstream
 
