@@ -99,7 +99,7 @@ export function mountCallDialer(container, { instanceId, instanceName, loadInsta
         const label = pending || (state ? callPhases[state.phase] || ringingLabel : "Discador desconectado");
         if (fields.status.textContent !== label) fields.status.textContent = label;
         fields.callCard.hidden = !selectedId;
-        fields.callCard.dataset.phase = state?.phase || "idle";
+        fields.callCard.dataset.phase = pending ? "pending" : state?.phase || "disconnected";
         const displayPeer = state?.number || (state?.peer ? "Contato do WhatsApp" : "");
         fields.peer.textContent = displayPeer;
         fields.peer.hidden = !displayPeer;

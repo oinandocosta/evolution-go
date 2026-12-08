@@ -38,9 +38,16 @@
 .evogo-dialer-header p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .evogo-dialer-body, .evogo-dialer-body form, .evogo-dialer-field { display: grid; gap: .625rem; }
 .evogo-dialer-body { padding: 1rem; gap: .75rem; }
-.evogo-dialer-call-card { display: grid; gap: .32rem; padding: .8rem .9rem; background: color-mix(in srgb, var(--primary, #55e6a5) 17%, var(--card, #fff)); border: 1px solid color-mix(in srgb, var(--primary, #55e6a5) 38%, var(--border, #d4d4d4)); border-radius: .75rem; }
-.evogo-dialer-call-card[data-phase="ended"] { background: var(--muted, #f4f4f4); border-color: var(--border, #d4d4d4); }
+.evogo-dialer-call-card { display: grid; gap: .32rem; padding: .8rem .9rem; background: var(--muted, #f4f4f4); border: 1px solid var(--border, #d4d4d4); border-radius: .75rem; }
+.evogo-dialer-call-card:is([data-phase="idle"], [data-phase="active"]) {
+    background: color-mix(in srgb, var(--primary, #55e6a5) 17%, var(--card, #fff));
+    border-color: color-mix(in srgb, var(--primary, #55e6a5) 38%, var(--border, #d4d4d4));
+}
 .evogo-dialer-call-card[data-phase="active"] { background: color-mix(in srgb, var(--primary, #55e6a5) 25%, var(--card, #fff)); }
+.evogo-dialer-call-card:is([data-phase="pending"], [data-phase="calling"], [data-phase="ringing"], [data-phase="connecting"]) {
+    background: color-mix(in srgb, #c17a1a 16%, var(--card, #fff));
+    border-color: color-mix(in srgb, #c17a1a 38%, var(--border, #d4d4d4));
+}
 .evogo-dialer-state, .evogo-dialer-actions { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
 .evogo-dialer-state { font-weight: 600; }
 .evogo-dialer-state output { font-variant-numeric: tabular-nums; white-space: nowrap; }
