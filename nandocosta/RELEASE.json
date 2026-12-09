@@ -1,6 +1,6 @@
 {
-  "version": "0.7.3-nc.1",
-  "image": "nandocosta/evolution-go:0.7.3-nc.1",
+  "version": "0.7.3-nc.2",
+  "image": "nandocosta/evolution-go:0.7.3-nc.2",
   "visibility": "public",
   "upstream": "https://github.com/evolution-foundation/evolution-go",
   "base_commit": "9337afc47e10b86cc896a6f432240e40fee95dd1",
@@ -31,6 +31,13 @@
     "122": "cefe7fed0a0f002d5484a403062041ddba9c6207"
   },
   "whatsmeow_commit": "54038813c47f3f351eb6fcaafab0e1b99d676850",
+  "meowcaller": {
+    "upstream": "https://github.com/purpshell/meowcaller",
+    "base_commit": "27a3c6b18657614c9ec2ed16dfc497eff11de6ec",
+    "module_source": "https://github.com/pedrobartolini/meowcaller",
+    "commit": "340c8894228735e3c9daad7126835b0f32a2c628",
+    "upstream_pr": 26
+  },
   "local_fixes": [
     "Synchronized QR rotation with pairing completion and connection generation cleanup",
     "QR expiration stops the unpaired socket without revoking WhatsApp credentials",
@@ -44,8 +51,22 @@
   ],
   "paired_account_validation": "pending",
   "production_deployed": false,
-  "previous_release": "0.7.2-nc.6",
+  "previous_release": "0.7.3-nc.1",
   "partial_prs": {
+    "180": {
+      "commit": "7199e0f2835db3678879dd9193d042db004935c9",
+      "included": ["Array-aware group participant validation while retaining the existing group JID check"]
+    },
+    "191": {
+      "commit": "f58565c217aa2b2ecaa52feca1ed1905fab5c758",
+      "included": ["Use the companion device destination for outbound direct messages and preserve group and incoming chat routing"],
+      "adaptation": "Decrypt edits using the original event, then normalize the chat on a copy for dispatch"
+    },
+    "252": {
+      "commit": "a774227f43cdd6f15c489fd1dec63eda68c8bd7c",
+      "included": ["Allow an optional participant JID for group administrator revocations"],
+      "adaptation": "Validate the participant JID and preserve the existing own-message revoke contract"
+    },
     "237": {
       "commit": "5802932eec45e216433555daf801679224b13b32",
       "included": [

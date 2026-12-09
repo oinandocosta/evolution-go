@@ -107,6 +107,7 @@ Interagir com mensagens enviadas/recebidas
 - `POST /message/edit` - Editar mensagem
 - `POST /message/presence` - Definir presença (digitando, gravando)
 - `POST /message/downloadmedia` - Baixar mídia
+- `POST /message/audio/transcribe` - Transcrever um áudio recebido
 - `POST /message/status` - Ver status de entrega
 
 ### Usuários
@@ -161,6 +162,8 @@ Gerenciar chamadas
 - `POST /call/reject` - Rejeitar chamada
 - `POST /call/pilot/ticket` - Criar ticket com a chave da instância
 - `GET /call/pilot/socket` - Abrir a sessão WebSocket de controle e áudio
+- `GET /call/pilot/recordings/{callId}/audio` - Baixar uma gravação
+- `POST /call/pilot/recordings/{callId}/transcript` - Iniciar a transcrição de uma chamada
 
 [Integração VoIP e cliente JavaScript](./api-call.md)
 

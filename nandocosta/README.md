@@ -4,6 +4,14 @@
 
 No menu do Manager, **Documentação** abre o guia VoIP. O **API Tester** permite consultar as rotas HTTP. O piloto oferece chamadas individuais de voz com o WhatsApp e sessões independentes por instância. O Dashboard reúne a situação das instâncias, o histórico e a exportação CSV. [Guia do piloto](MEOWCALLER-PILOT.md) · [API de chamadas](../docs/wiki/guias-api/api-call.md) · [Dashboard](../docs/wiki/guias-api/api-dashboard.md)
 
+## Versão 0.7.3-nc.2
+
+O Manager inclui discador por instância, áudio bidirecional, toque, controle de microfone, contato e duração. Aplicativos externos podem usar o discador JavaScript ou controlar o próprio fluxo de atendimento com o gateway de chamadas. [Discador externo](../docs/wiki/guias-api/discador-externo.md)
+
+A gravação opcional separa operador e contato em WAV estéreo. O áudio novo expira em 24 horas por padrão e o prazo é configurável. A transcrição concluída continua disponível. É possível configurar o Whisper local ou um serviço externo só para transcrever as gravações de chamadas. [Configuração e API de gravação](../docs/wiki/guias-api/api-call.md#gravar-e-transcrever-chamadas)
+
+As correções da comunidade incluem a validação da lista de participantes de grupo, o destino de mensagens enviadas por aparelhos vinculados e o suporte à exclusão por administrador de grupo. [PR #180](https://github.com/evolution-foundation/evolution-go/pull/180) · [PR #191](https://github.com/evolution-foundation/evolution-go/pull/191) · [PR #252](https://github.com/evolution-foundation/evolution-go/pull/252)
+
 ## Publicada 0.7.3-nc.1
 
 O histórico integra a tag oficial `0.7.3`. O fork já usava o Whatsmeow `54038813c47f`, o schema 16 e o pool PostgreSQL compartilhado. A integração traz o registro explícito do driver PostgreSQL, o prazo de 60 segundos para preparar o armazenamento de autenticação e o limite de uma conexão para o armazenamento SQLite. [Release oficial](https://github.com/evolution-foundation/evolution-go/releases/tag/0.7.3)
@@ -12,7 +20,7 @@ O histórico integra a tag oficial `0.7.3`. O fork já usava o Whatsmeow `540388
 
 Os builds nativos AMD64 e ARM64 passaram nos testes Go, no vet, no detector de corridas e em 43 testes de mídia por arquitetura. Em PostgreSQL descartável local, 64 inicializações reutilizaram o pool e a nc.1 abriu três sessões sintéticas no schema 16. A nc.6 voltou a ler a mesma amostra. A validação com contas reais segue pendente. [Execução nativa](https://github.com/oinandocosta/evolution-go/actions/runs/48092728604)
 
-A tag `nandocosta/evolution-go:0.7.3-nc.1` usa o índice `sha256:f31f32bb127b1cf1565c7e709353c8359a7ec04078679fc496242076ef72de8d`. A tag `latest` aponta para o mesmo índice. A consulta anônima ao registro confirmou as duas variantes homologadas. [GitHub](https://github.com/oinandocosta/evolution-go/releases/tag/0.7.3-nc.1) · [Docker Hub](https://hub.docker.com/r/nandocosta/evolution-go/tags?name=0.7.3-nc.1)
+A tag `nandocosta/evolution-go:0.7.3-nc.1` usa o índice `sha256:f31f32bb127b1cf1565c7e709353c8359a7ec04078679fc496242076ef72de8d`. Esse índice também recebeu a tag `latest` na publicação da nc.1. A consulta anônima ao registro confirmou as duas variantes homologadas. [GitHub](https://github.com/oinandocosta/evolution-go/releases/tag/0.7.3-nc.1) · [Docker Hub](https://hub.docker.com/r/nandocosta/evolution-go/tags?name=0.7.3-nc.1)
 
 ## Publicada 0.7.2-nc.6
 

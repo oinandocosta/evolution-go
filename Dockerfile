@@ -1,4 +1,4 @@
-ARG VERSION=0.7.3-nc.1
+ARG VERSION=0.7.3-nc.2
 
 FROM golang:1.26.10-alpine@sha256:a2012b4a1d1f9f7e9f44e0d39b805a901e856b1dd80b4e6ee4338db547050308 AS dependencies
 
@@ -15,9 +15,10 @@ COPY go.mod go.sum ./
 RUN go mod download
 
 FROM dependencies AS verification
+RUN apk add --no-cache ffmpeg
 COPY . .
 RUN go test ./... -count=1 && go vet ./...
-RUN go test -race ./pkg/runtimestate ./pkg/events/websocket ./pkg/events/webhook ./pkg/events/nats ./pkg/instance/handler ./pkg/instance/repository ./pkg/whatsmeow/service ./pkg/instance/service ./pkg/chat/service ./pkg/sendMessage/service ./pkg/utils ./pkg/user/service ./pkg/user/handler ./pkg/call/pilot ./pkg/call/gateway ./pkg/dashboard -count=1
+RUN go test -race ./pkg/runtimestate ./pkg/events/websocket ./pkg/events/webhook ./pkg/events/nats ./pkg/instance/handler ./pkg/instance/repository ./pkg/whatsmeow/service ./pkg/instance/service ./pkg/chat/service ./pkg/sendMessage/service ./pkg/utils ./pkg/user/service ./pkg/user/handler ./pkg/call/pilot ./pkg/call/gateway ./pkg/call/recording ./pkg/transcription ./pkg/message/handler ./pkg/dashboard -count=1
 ENTRYPOINT ["go", "test"]
 CMD ["./pkg/whatsmeow/service", "-run", "TestHandshakeVersion|TestAuthStore", "-count=1", "-v", "-timeout", "90s"]
 

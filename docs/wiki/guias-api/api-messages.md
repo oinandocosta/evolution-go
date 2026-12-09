@@ -1081,6 +1081,47 @@ curl -X POST http://localhost:4000/message/downloadimage \
 
 ---
 
+### Transcrever Áudio Recebido
+
+O EvoGo transcreve o áudio enviado pelo integrador com o transcritor configurado no servidor. A transcrição que aparece no WhatsApp é gerada no aparelho. [Como funcionam as transcrições do WhatsApp](https://blog.whatsapp.com/introducing-voice-message-transcripts)
+
+Configure `VOIP_TRANSCRIPTION_URL` com a URL privada do `whisper.cpp` para mensagens enviadas ou recebidas. Os provedores externos configurados em `VOIP_RECORDINGS_TRANSCRIPTION_URL` atendem às gravações de chamadas. [Configuração de transcrição](./api-call.md#gravar-e-transcrever-chamadas)
+
+O seu backend pode usar `event.Message.base64`, baixar o arquivo pelo `event.Message.mediaUrl` da sua configuração ou reaproveitar `data.base64` de `POST /message/downloadmedia`. Envie o conteúdo em base64 puro ou como data URL. `messageId` só correlaciona a resposta com a mensagem original. Use a chave da instância no cabeçalho `apikey`.
+
+~~~http
+POST /message/audio/transcribe
+Content-Type: application/json
+apikey: CHAVE_DA_INSTANCIA
+
+{"messageId":"ID_DA_MENSAGEM","base64":"BASE64_DO_AUDIO"}
+~~~
+
+O API Tester permite enviar o mesmo JSON. O formato de voz OGG/Opus é aceito, assim como MP3, WAV, AAC e M4A. O arquivo pode ter até 10 MiB e dois minutos. Em caso de sucesso, a resposta contém o texto e os tempos dos trechos.
+
+~~~json
+{
+  "messageId": "ID_DA_MENSAGEM",
+  "text": "Olá, preciso de ajuda.",
+  "segments": [
+    {"startSeconds":0.2,"endSeconds":1.9,"text":"Olá, preciso de ajuda."}
+  ]
+}
+~~~
+
+| Resposta | Significado |
+| --- | --- |
+| `400` | Corpo, identificador ou base64 inválido |
+| `413` | Arquivo acima do limite |
+| `415` | Formato fora da lista suportada |
+| `422` | Áudio ilegível ou com mais de dois minutos |
+| `429` | Transcritor ocupado por outro pedido. Respeite `Retry-After` |
+| `502` | Falha na comunicação ou na resposta do transcritor |
+| `503` | Transcritor ou conversor indisponível |
+| `504` | Processamento excedeu o tempo de espera |
+
+O EvoGo devolve o texto na resposta. A integração decide onde armazenar esse texto ou associá-lo ao atendimento.
+
 ### Status da Mensagem
 
 Consulta o status de entrega/leitura de uma mensagem no banco de dados.

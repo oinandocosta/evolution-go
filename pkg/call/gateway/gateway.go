@@ -45,24 +45,28 @@ type DialRequest struct {
 }
 
 type State struct {
-	Type            string   `json:"type"`
-	InstanceID      string   `json:"instanceId"`
-	Phase           string   `json:"phase"`
-	Direction       string   `json:"direction,omitempty"`
-	CallID          string   `json:"callId,omitempty"`
-	Peer            string   `json:"peer,omitempty"`
-	Number          string   `json:"number,omitempty"`
-	StartedAt       string   `json:"startedAt,omitempty"`
-	ConnectedAt     string   `json:"connectedAt,omitempty"`
-	EndedAt         string   `json:"endedAt,omitempty"`
-	DurationSeconds int64    `json:"durationSeconds"`
-	SampleRate      int      `json:"sampleRate"`
-	FrameSamples    int      `json:"frameSamples"`
-	SentFrames      uint64   `json:"sentFrames"`
-	ReceivedFrames  uint64   `json:"receivedFrames"`
-	Ready           bool     `json:"ready"`
-	Available       bool     `json:"available"`
-	Contact         *Contact `json:"contact,omitempty"`
+	Type                   string   `json:"type"`
+	InstanceID             string   `json:"instanceId"`
+	Phase                  string   `json:"phase"`
+	Direction              string   `json:"direction,omitempty"`
+	CallID                 string   `json:"callId,omitempty"`
+	Peer                   string   `json:"peer,omitempty"`
+	Number                 string   `json:"number,omitempty"`
+	ContactName            string   `json:"contactName,omitempty"`
+	StartedAt              string   `json:"startedAt,omitempty"`
+	ConnectedAt            string   `json:"connectedAt,omitempty"`
+	EndedAt                string   `json:"endedAt,omitempty"`
+	DurationSeconds        int64    `json:"durationSeconds"`
+	SampleRate             int      `json:"sampleRate"`
+	FrameSamples           int      `json:"frameSamples"`
+	SentFrames             uint64   `json:"sentFrames"`
+	ReceivedFrames         uint64   `json:"receivedFrames"`
+	RecordingAvailable     bool     `json:"recordingAvailable,omitempty"`
+	RecordingStatus        string   `json:"recordingStatus,omitempty"`
+	TranscriptionAvailable bool     `json:"transcriptionAvailable,omitempty"`
+	Ready                  bool     `json:"ready"`
+	Available              bool     `json:"available"`
+	Contact                *Contact `json:"contact,omitempty"`
 }
 
 func (s State) idle() bool { return s.Phase == "" || s.Phase == "idle" || s.Phase == "ended" }
@@ -87,6 +91,7 @@ type control struct {
 	Action string `json:"action"`
 	Number string `json:"number,omitempty"`
 	CallID string `json:"callId,omitempty"`
+	Record bool   `json:"record,omitempty"`
 }
 
 type operator struct {

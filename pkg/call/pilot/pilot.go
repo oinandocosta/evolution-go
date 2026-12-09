@@ -10,7 +10,9 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/evolution-foundation/evolution-go/pkg/call/recording"
 	instance_model "github.com/evolution-foundation/evolution-go/pkg/instance/model"
+	"github.com/evolution-foundation/evolution-go/pkg/transcription"
 	"github.com/purpshell/meowcaller"
 	"github.com/rs/zerolog"
 	"go.mau.fi/whatsmeow"
@@ -28,10 +30,11 @@ var (
 
 // Pilot attaches calls to the existing WhatsApp clients of the opted-in instances.
 type Pilot struct {
-	allowed  map[string]struct{}
-	mu       sync.Mutex
-	bindings map[string]*binding
-	report   func(CallReport)
+	allowed    map[string]struct{}
+	mu         sync.Mutex
+	bindings   map[string]*binding
+	report     func(CallReport)
+	recordings *recording.Store
 }
 
 type voiceCall interface {
@@ -81,7 +84,7 @@ type binding struct {
 	cancel      context.CancelFunc
 	ready       func() bool
 	dial        func(context.Context, string) (voiceCall, error)
-	peerNumber  func(context.Context, types.JID) string
+	contact     func(context.Context, types.JID, types.JID) callContact
 	ticket      string
 	ticketUntil time.Time
 	console     *console
@@ -96,6 +99,19 @@ func New(instanceIDs string) *Pilot {
 		}
 	}
 	return &Pilot{allowed: allowed, bindings: make(map[string]*binding)}
+}
+
+// ConfigureRecordings runs during startup, before registering the pilot routes.
+func (p *Pilot) ConfigureRecordings(ctx context.Context, directory string, whisper *transcription.Whisper, retention string) error {
+	store, err := recording.New(directory, whisper, retention)
+	if err != nil {
+		return err
+	}
+	p.recordings = store
+	if store != nil {
+		go store.RunCleanup(ctx)
+	}
+	return nil
 }
 
 func (p *Pilot) Enabled(instance *instance_model.Instance) bool {
@@ -126,6 +142,8 @@ func (p *Pilot) Attach(instance *instance_model.Instance, wa *whatsmeow.Client) 
 	ctx, cancel := context.WithCancel(context.Background())
 	callLogger := wa.Log.Sub("MeowCallerPilot")
 	sdkLogger := zerolog.New(pilotCallLog{callLogger}).Level(zerolog.InfoLevel)
+	var offerMetadata offerContact
+	offerHandler := wa.AddEventHandler(offerMetadata.observe)
 	caller := meowcaller.NewClient(wa, meowcaller.WithLogger(sdkLogger))
 	detachSignaling := attachCallerSignaling(ctx, wa)
 	var ringing func(string) bool
@@ -137,16 +155,8 @@ func (p *Pilot) Attach(instance *instance_model.Instance, wa *whatsmeow.Client) 
 		ctx:        ctx,
 		cancel:     cancel,
 		ready:      func() bool { return wa.IsConnected() && wa.IsLoggedIn() },
-		peerNumber: func(ctx context.Context, jid types.JID) string {
-			if jid.Server == types.HiddenUserServer && wa.Store.LIDs != nil {
-				if phone, err := wa.Store.LIDs.GetPNForLID(ctx, jid.ToNonAD()); err == nil {
-					jid = phone
-				}
-			}
-			if jid.Server == types.DefaultUserServer && phoneNumber.MatchString(jid.User) {
-				return "+" + jid.User
-			}
-			return ""
+		contact: func(ctx context.Context, peer, alternate types.JID) callContact {
+			return lookupCallContact(ctx, wa.Store, peer, alternate)
 		},
 		dial: func(ctx context.Context, number string) (voiceCall, error) {
 			target, err := resolveCallRecipient(ctx, number, wa.IsOnWhatsApp)
@@ -167,10 +177,11 @@ func (p *Pilot) Attach(instance *instance_model.Instance, wa *whatsmeow.Client) 
 		},
 	}
 	caller.OnIncomingCall(func(call *meowcaller.Call) {
+		alternate := offerMetadata.take(call)
 		if _, group := call.GroupState(); group || call.IsVideo() {
 			return
 		}
-		p.offer(session, call)
+		p.offer(session, incomingOffer{call: call, alternate: alternate})
 	})
 
 	p.mu.Lock()
@@ -183,6 +194,7 @@ func (p *Pilot) Attach(instance *instance_model.Instance, wa *whatsmeow.Client) 
 
 	return func() {
 		cancel()
+		wa.RemoveEventHandler(offerHandler)
 		detachSignaling()
 		caller.OnIncomingCall(nil)
 		p.mu.Lock()
@@ -193,7 +205,7 @@ func (p *Pilot) Attach(instance *instance_model.Instance, wa *whatsmeow.Client) 
 	}
 }
 
-func (p *Pilot) offer(session *binding, call voiceCall) {
+func (p *Pilot) offer(session *binding, offer incomingOffer) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.bindings[session.instanceID] != session || session.console == nil || session.ctx.Err() != nil {
@@ -201,7 +213,7 @@ func (p *Pilot) offer(session *binding, call voiceCall) {
 	}
 	// Keep the Whatsmeow event handler independent of the browser's speed.
 	select {
-	case session.console.offers <- call:
+	case session.console.offers <- offer:
 	default:
 	}
 }
@@ -242,9 +254,10 @@ func (p *Pilot) claim(ticket string) (*binding, *console) {
 			ctx:        session.ctx,
 			instanceID: session.instanceID,
 			dial:       session.dial,
-			peerNumber: session.peerNumber,
-			offers:     make(chan voiceCall, 1),
+			contact:    session.contact,
+			offers:     make(chan incomingOffer, 1),
 			report:     p.report,
+			recordings: p.recordings,
 		}
 		session.console = operator
 		return session, operator

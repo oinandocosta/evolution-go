@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/evolution-foundation/evolution-go/pkg/call/recording"
 	"github.com/gorilla/websocket"
 	"github.com/purpshell/meowcaller"
 	"go.mau.fi/whatsmeow/types"
@@ -25,45 +26,54 @@ type console struct {
 	ctx        context.Context
 	instanceID string
 	dial       func(context.Context, string) (voiceCall, error)
-	peerNumber func(context.Context, types.JID) string
-	offers     chan voiceCall
+	contact    func(context.Context, types.JID, types.JID) callContact
+	offers     chan incomingOffer
 	report     func(CallReport)
+	recordings *recording.Store
 }
 
 type command struct {
 	Action string `json:"action"`
 	Number string `json:"number"`
 	CallID string `json:"callId"`
+	Record bool   `json:"record,omitempty"`
 }
 
 type callState struct {
-	Type            string     `json:"type"`
-	InstanceID      string     `json:"instanceId"`
-	Phase           string     `json:"phase"`
-	Direction       string     `json:"direction,omitempty"`
-	CallID          string     `json:"callId,omitempty"`
-	Peer            string     `json:"peer,omitempty"`
-	Number          string     `json:"number,omitempty"`
-	StartedAt       *time.Time `json:"startedAt,omitempty"`
-	ConnectedAt     *time.Time `json:"connectedAt,omitempty"`
-	EndedAt         *time.Time `json:"endedAt,omitempty"`
-	DurationSeconds int64      `json:"durationSeconds"`
-	SampleRate      int        `json:"sampleRate"`
-	FrameSamples    int        `json:"frameSamples"`
-	SentFrames      uint64     `json:"sentFrames"`
-	ReceivedFrames  uint64     `json:"receivedFrames"`
+	Type                   string     `json:"type"`
+	InstanceID             string     `json:"instanceId"`
+	Phase                  string     `json:"phase"`
+	Direction              string     `json:"direction,omitempty"`
+	CallID                 string     `json:"callId,omitempty"`
+	Peer                   string     `json:"peer,omitempty"`
+	Number                 string     `json:"number,omitempty"`
+	ContactName            string     `json:"contactName,omitempty"`
+	StartedAt              *time.Time `json:"startedAt,omitempty"`
+	ConnectedAt            *time.Time `json:"connectedAt,omitempty"`
+	EndedAt                *time.Time `json:"endedAt,omitempty"`
+	DurationSeconds        int64      `json:"durationSeconds"`
+	SampleRate             int        `json:"sampleRate"`
+	FrameSamples           int        `json:"frameSamples"`
+	SentFrames             uint64     `json:"sentFrames"`
+	ReceivedFrames         uint64     `json:"receivedFrames"`
+	RecordingAvailable     bool       `json:"recordingAvailable,omitempty"`
+	RecordingStatus        string     `json:"recordingStatus,omitempty"`
+	TranscriptionAvailable bool       `json:"transcriptionAvailable,omitempty"`
 }
 
 type consoleCall struct {
-	call         voiceCall
-	direction    string
-	number       string
-	audio        *audioBridge
-	startedAt    time.Time
-	connectingAt time.Time
-	connectedAt  time.Time
-	endedAt      time.Time
-	reported     bool
+	call            voiceCall
+	direction       string
+	number          string
+	contactName     string
+	audio           *audioBridge
+	startedAt       time.Time
+	connectingAt    time.Time
+	connectedAt     time.Time
+	endedAt         time.Time
+	reported        bool
+	capture         *recording.Capture
+	recordingFailed bool
 }
 
 // CallReport describes the lifecycle of a call handled by the pilot, without contact or media data.
@@ -77,10 +87,14 @@ type CallReport struct {
 }
 
 func (c *console) reportEnd(call *consoleCall) {
-	if c.report == nil || call == nil || call.reported {
+	if call == nil || call.reported {
 		return
 	}
 	call.reported = true
+	call.capture.Finish()
+	if c.report == nil {
+		return
+	}
 	if call.endedAt.IsZero() {
 		call.endedAt = time.Now()
 	}
@@ -90,10 +104,15 @@ func (c *console) reportEnd(call *consoleCall) {
 	})
 }
 
-func (c *consoleCall) startAudio() {
-	c.audio = newAudioBridge()
-	c.call.Receive(c.audio)
-	c.call.Play(c.audio)
+func (c *console) startAudio(call *consoleCall, record bool) {
+	if record {
+		var err error
+		call.capture, err = c.recordings.Begin(c.instanceID, call.call.ID())
+		call.recordingFailed = err != nil
+	}
+	call.audio = newAudioBridge(call.capture)
+	call.call.Receive(call.audio)
+	call.call.Play(call.audio)
 }
 
 func (c *consoleCall) ended() bool {
@@ -125,6 +144,12 @@ func (c *consoleCall) snapshot(now time.Time) callState {
 	state.Direction = c.direction
 	state.Peer = c.call.Peer().ToNonAD().String()
 	state.Number = c.number
+	state.ContactName = c.contactName
+	if c.capture != nil {
+		state.RecordingStatus = c.capture.Status()
+	} else if c.recordingFailed {
+		state.RecordingStatus = recording.Failed
+	}
 	state.StartedAt = &c.startedAt
 	switch c.call.State() {
 	case meowcaller.CallPhaseCalling:
@@ -191,8 +216,13 @@ func (c *console) run(socket *websocket.Conn) {
 		}
 		state := current.snapshot(now)
 		state.InstanceID = c.instanceID
+		state.RecordingAvailable = c.recordings != nil
+		state.TranscriptionAvailable = c.recordings.TranscriptionAvailable()
 		if state.Phase == "ended" {
 			c.reportEnd(current)
+			if current.capture != nil {
+				state.RecordingStatus = current.capture.Status()
+			}
 		}
 		if state != last {
 			_ = socket.SetWriteDeadline(time.Now().Add(writeTimeout))
@@ -210,12 +240,15 @@ func (c *console) run(socket *websocket.Conn) {
 		case <-ctx.Done():
 			return
 		case offer := <-c.offers:
-			if current.ended() && offer.State() == meowcaller.CallPhaseRinging {
-				current = &consoleCall{call: offer, direction: "incoming", startedAt: time.Now()}
-				if c.peerNumber != nil {
-					lookup, cancel := context.WithTimeout(ctx, 400*time.Millisecond)
-					current.number = c.peerNumber(lookup, offer.Peer())
-					cancel()
+			if current.ended() && offer.call.State() == meowcaller.CallPhaseRinging {
+				c.reportEnd(current)
+				current = &consoleCall{call: offer.call, direction: "incoming", startedAt: time.Now()}
+				current.number = numberForJID(offer.call.Peer())
+				if c.contact != nil {
+					lookup, stopLookup := context.WithTimeout(ctx, 400*time.Millisecond)
+					contact := c.contact(lookup, offer.call.Peer(), offer.alternate)
+					stopLookup()
+					current.number, current.contactName = contact.number, contact.name
 				}
 			}
 		case request := <-commands:
@@ -286,6 +319,9 @@ func readConsole(ctx context.Context, cancel context.CancelFunc, socket *websock
 }
 
 func (c *console) control(ctx context.Context, current *consoleCall, request command) (*consoleCall, string) {
+	if request.Record && c.recordings == nil && (request.Action == "dial" || request.Action == "answer") {
+		return current, "A gravação de chamadas não está configurada."
+	}
 	if request.Action == "dial" {
 		if !current.ended() {
 			return current, "Encerre a chamada atual antes de ligar."
@@ -294,6 +330,7 @@ func (c *console) control(ctx context.Context, current *consoleCall, request com
 		if !phoneNumber.MatchString(number) {
 			return current, "Digite o telefone completo com o código do país."
 		}
+		c.reportEnd(current)
 
 		dialCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
 		defer cancel()
@@ -309,7 +346,7 @@ func (c *console) control(ctx context.Context, current *consoleCall, request com
 			call: call, direction: "outgoing", number: "+" + strings.TrimPrefix(number, "+"), startedAt: startedAt,
 		}
 		if !current.ended() {
-			current.startAudio()
+			c.startAudio(current, request.Record)
 		}
 		return current, ""
 	}
@@ -324,7 +361,7 @@ func (c *console) control(ctx context.Context, current *consoleCall, request com
 		if !ringing || current.audio != nil {
 			return current, "A chamada já saiu do estado de espera."
 		}
-		current.startAudio()
+		c.startAudio(current, request.Record)
 		err = current.call.Answer()
 		if err != nil {
 			_ = current.call.Hangup()

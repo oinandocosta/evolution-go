@@ -46,6 +46,7 @@ http://localhost:4000
 **Envio:**
 - `POST /send/text` - Mensagem de texto
 - `POST /send/media` - Mídia (imagem/vídeo/áudio/documento)
+- `POST /message/audio/transcribe` - Transcrever o áudio de uma mensagem recebida
 - `POST /send/link` - Link com preview
 - `POST /send/location` - Localização
 - `POST /send/contact` - Contato
@@ -154,11 +155,15 @@ http://localhost:4000
 
 ---
 
-### Chamadas (3 operações)
+### Chamadas
 
 - `POST /call/reject` - Rejeitar chamada recebida
 - `POST /call/pilot/ticket` - Emitir ticket de acesso do piloto
 - `GET /call/pilot/socket` - Abrir a sessão WebSocket de voz e controle
+- `GET /call/pilot/recordings/{callId}` - Consultar a gravação da chamada
+- `GET /call/pilot/recordings/{callId}/audio` - Baixar o WAV da chamada
+- `POST /call/pilot/recordings/{callId}/transcript` - Iniciar a transcrição
+- `GET /call/pilot/recordings/{callId}/transcript` - Consultar o estado e o texto
 
 **Documentação completa:** [API de Chamadas](../guias-api/api-call.md)
 

@@ -46,14 +46,14 @@ export async function connectCallController({ url, ticket, instanceId, signal, o
         },
     });
 
-    async function start(action, number) {
+    async function start(action, number, record) {
         const canStart = () => action === "dial" ? idle() && state.available !== false : incoming();
         if (starting || pending || !session.connected || !canStart()) throw new Error("Ação indisponível nesta chamada.");
         const callId = state.callId;
         starting = true;
         try {
             if (!await media.start(state, (pcm) => { if (state?.phase === "active") session.sendAudio(pcm); }) ||
-                !canStart() || state.callId !== callId || !session.command(action, { number, callId })) {
+                !canStart() || state.callId !== callId || !session.command(action, { number, callId, record })) {
                 throw new Error("O estado da chamada mudou. Tente novamente.");
             }
             pending = action;
@@ -78,8 +78,8 @@ export async function connectCallController({ url, ticket, instanceId, signal, o
         get state() { return state; },
         get muted() { return media.muted; },
         get input() { return media.deviceId; },
-        dial(number) { return start("dial", number.trim().replace(/[\s().-]/g, "")); },
-        answer() { return start("answer"); },
+        dial(number, { record } = {}) { return start("dial", number.trim().replace(/[\s().-]/g, ""), record); },
+        answer({ record } = {}) { return start("answer", undefined, record); },
         reject() { return control("reject"); },
         hangup() { return control("hangup"); },
         mute(muted = true) { media.setMuted(muted); },

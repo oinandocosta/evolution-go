@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/evolution-foundation/evolution-go/pkg/call/recording"
 	instance_model "github.com/evolution-foundation/evolution-go/pkg/instance/model"
 	"github.com/gin-gonic/gin"
 	"github.com/gorilla/websocket"
@@ -22,6 +23,7 @@ import (
 
 type testCall struct {
 	id     string
+	peer   types.JID
 	phase  atomic.Int32
 	mu     sync.Mutex
 	source meowcaller.AudioSource
@@ -29,13 +31,13 @@ type testCall struct {
 }
 
 func newTestCall(id string, phase meowcaller.CallPhase) *testCall {
-	call := &testCall{id: id}
+	call := &testCall{id: id, peer: types.NewJID("15550100001", types.DefaultUserServer)}
 	call.setPhase(phase)
 	return call
 }
 
 func (f *testCall) ID() string                          { return f.id }
-func (f *testCall) Peer() types.JID                     { return types.NewJID("15550100001", types.DefaultUserServer) }
+func (f *testCall) Peer() types.JID                     { return f.peer }
 func (f *testCall) State() meowcaller.CallPhase         { return meowcaller.CallPhase(f.phase.Load()) }
 func (f *testCall) setPhase(phase meowcaller.CallPhase) { f.phase.Store(int32(phase)) }
 func (f *testCall) Answer() error                       { f.setPhase(meowcaller.CallPhaseActive); return nil }
@@ -229,16 +231,27 @@ func TestPilotDialAndAnswerWithBidirectionalAudio(t *testing.T) {
 		targets <- number
 		return outgoing, nil
 	})
+	if err := pilot.ConfigureRecordings(t.Context(), t.TempDir(), nil, ""); err != nil {
+		t.Fatal(err)
+	}
+	incoming := newTestCall("incoming-id", meowcaller.CallPhaseRinging)
+	incoming.peer = types.NewJID("112233445566778", types.HiddenUserServer)
+	alternate := types.NewJID("15550100002", types.DefaultUserServer)
+	session.contact = func(ctx context.Context, peer, alias types.JID) callContact {
+		return lookupCallContact(ctx, testContactDevice(map[types.JID]types.ContactInfo{
+			alternate: {FullName: "Contato de teste"},
+		}, nil), peer, alias)
+	}
 	server := httptest.NewServer(router)
 	defer server.Close()
 	ws := openConsole(t, server.URL, postTicket(t, server.URL, "pilot-fixture-key", http.StatusOK))
 	defer ws.Close()
 
 	initial := waitPhase(t, ws, "idle")
-	if initial.SampleRate != 16000 || initial.FrameSamples != 960 {
+	if initial.SampleRate != 16000 || initial.FrameSamples != 960 || !initial.RecordingAvailable {
 		t.Fatalf("unexpected PCM format: %+v", initial)
 	}
-	sendCommand(t, ws, command{Action: "dial", Number: "+15550100001"})
+	sendCommand(t, ws, command{Action: "dial", Number: "+15550100001", Record: true})
 	started := waitPhase(t, ws, "calling")
 	if started.Direction != "outgoing" || started.CallID != outgoing.ID() || <-targets != "+15550100001" {
 		t.Fatalf("wrong outgoing call: %+v", started)
@@ -247,16 +260,45 @@ func TestPilotDialAndAnswerWithBidirectionalAudio(t *testing.T) {
 	waitPhase(t, ws, "active")
 	checkBidirectionalAudio(t, ws, outgoing)
 	sendCommand(t, ws, command{Action: "hangup", CallID: outgoing.ID()})
-	waitPhase(t, ws, "ended")
+	waitState(t, ws, func(state callState) bool { return state.Phase == "ended" && state.RecordingStatus == "ready" })
+	audioPath := "/call/pilot/recordings/" + outgoing.ID() + "/audio"
+	for token, status := range map[string]int{"": 401, "other-fixture-key": 404, "pilot-fixture-key": 200} {
+		request := httptest.NewRequest(http.MethodGet, audioPath, nil)
+		request.Header.Set("apikey", token)
+		response := httptest.NewRecorder()
+		router.ServeHTTP(response, request)
+		if response.Code != status {
+			t.Fatalf("wrong recording scope: got %d, want %d", response.Code, status)
+		}
+		if status == http.StatusOK {
+			wav := response.Body.Bytes()
+			if response.Header().Get("Cache-Control") != "no-store" || response.Header().Get("Content-Type") != "audio/wav" ||
+				len(wav) < 48 || string(wav[:4]) != "RIFF" || binary.LittleEndian.Uint16(wav[22:]) != 2 {
+				t.Fatal("download did not return a private stereo WAV")
+			}
+			var operator, contact bool
+			for offset := 44; offset+4 <= len(wav); offset += 4 {
+				operator = operator || int16(binary.LittleEndian.Uint16(wav[offset:])) == 16384
+				contact = contact || int16(binary.LittleEndian.Uint16(wav[offset+2:])) == -8192
+			}
+			if !operator || !contact {
+				t.Fatal("the recording did not contain both synthetic voices")
+			}
+		}
+	}
 
-	incoming := newTestCall("incoming-id", meowcaller.CallPhaseRinging)
-	pilot.offer(session, incoming)
+	pilot.offer(session, incomingOffer{call: incoming, alternate: alternate})
 	ringing := waitPhase(t, ws, "ringing")
 	if ringing.Direction != "incoming" || ringing.CallID != incoming.ID() {
 		t.Fatalf("wrong incoming call: %+v", ringing)
 	}
+	if ringing.Number != "+15550100002" || ringing.ContactName != "Contato de teste" || ringing.Peer != incoming.peer.String() {
+		t.Fatalf("wrong incoming contact on ring: %+v", ringing)
+	}
 	sendCommand(t, ws, command{Action: "answer", CallID: incoming.ID()})
-	waitPhase(t, ws, "active")
+	if active := waitPhase(t, ws, "active"); active.RecordingStatus != "" {
+		t.Fatalf("a call without opt-in was captured: %+v", active)
+	}
 	checkBidirectionalAudio(t, ws, incoming)
 
 	// Ending this WhatsApp client generation must close its audio console.
@@ -271,6 +313,44 @@ func TestPilotDialAndAnswerWithBidirectionalAudio(t *testing.T) {
 	if _, _, err := ws.ReadMessage(); err == nil {
 		t.Fatal("the WebSocket remained open after the generation stopped")
 	}
+}
+
+func TestRecordingKeepsMicrophoneWhenRelayQueueIsFull(t *testing.T) {
+	store, err := recording.New(t.TempDir(), nil, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	capture, err := store.Begin("instance", "call")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bridge := newAudioBridge(capture)
+	for range cap(bridge.microphone) {
+		bridge.fromBrowser(make([]byte, frameBytes))
+	}
+	overflow := make([]byte, frameBytes)
+	binary.LittleEndian.PutUint16(overflow, 12345)
+	bridge.fromBrowser(overflow)
+	capture.Finish()
+	deadline := time.Now().Add(2 * time.Second)
+	for capture.Status() == recording.Saving && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	wav, info, err := store.Open("instance", "call")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer wav.Close()
+	data, err := io.ReadAll(wav)
+	if err != nil || info.Channels != 2 {
+		t.Fatalf("expected a stereo recording: %+v (%v)", info, err)
+	}
+	for offset := 44; offset+4 <= len(data); offset += 4 {
+		if binary.LittleEndian.Uint16(data[offset:]) == 12345 && binary.LittleEndian.Uint16(data[offset+2:]) == 0 {
+			return
+		}
+	}
+	t.Fatal("the left channel lost a frame received while the live relay queue was full")
 }
 
 func TestAudioConnectionTimeoutStartsAfterAnswer(t *testing.T) {
@@ -386,7 +466,7 @@ func TestPilotTwoInstancesKeepCallsAndAudioIndependent(t *testing.T) {
 	waitPhase(t, firstSocket, "calling")
 	firstCall.setPhase(meowcaller.CallPhaseActive)
 	waitPhase(t, firstSocket, "active")
-	pilot.offer(second, secondCall)
+	pilot.offer(second, incomingOffer{call: secondCall})
 	waitPhase(t, secondSocket, "ringing")
 	sendCommand(t, secondSocket, command{Action: "answer", CallID: secondCall.ID()})
 	waitPhase(t, secondSocket, "active")

@@ -41,8 +41,9 @@ function render() {
     get("reject").hidden = !incoming;
     get("hangup").hidden = idle || incoming;
     for (const id of ["answer", "reject", "hangup"]) get(id).disabled = pending;
-    get("peer").textContent = state?.peer || "";
-    get("peer").hidden = !state?.peer;
+    const peer = [state?.contactName, state?.number].filter(Boolean).join(" · ") || state?.peer || "";
+    get("peer").textContent = peer;
+    get("peer").hidden = !peer;
     get("audio-counts").hidden = !state?.callId;
     get("sent").textContent = state?.sentFrames || 0;
     get("received").textContent = state?.receivedFrames || 0;

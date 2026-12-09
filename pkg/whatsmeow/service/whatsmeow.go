@@ -1149,7 +1149,7 @@ func (mycli *MyClient) myEventHandler(rawEvt interface{}) {
 		// Neste caso, devemos inverter: Sender e Chat devem ser @s.whatsapp.net, SenderAlt deve ser @lid
 		senderStr := evt.Info.Sender.String()
 		senderAltStr := evt.Info.SenderAlt.String()
-		chatStr := evt.Info.Chat.String()
+		chatIsSender := evt.Info.Chat.ToNonAD() == evt.Info.Sender.ToNonAD()
 
 		if strings.Contains(senderStr, "@lid") && strings.Contains(senderAltStr, "@s.whatsapp.net") {
 			mycli.loggerWrapper.GetLogger(mycli.userID).LogInfo("[%s] Detected LID/WhatsApp JID swap case - Sender: %s, SenderAlt: %s", mycli.userID, senderStr, senderAltStr)
@@ -1161,8 +1161,7 @@ func (mycli *MyClient) myEventHandler(rawEvt interface{}) {
 			// Inverte: Sender e Chat recebem o @s.whatsapp.net, SenderAlt recebe o @lid
 			if cleanedWhatsAppJID, err := types.ParseJID(cleanSenderAlt); err == nil {
 				evt.Info.Sender = cleanedWhatsAppJID
-				// Se Chat também é @lid, atualiza para @s.whatsapp.net
-				if strings.Contains(chatStr, "@lid") {
+				if chatIsSender {
 					evt.Info.Chat = cleanedWhatsAppJID
 				}
 			}
@@ -1183,6 +1182,14 @@ func (mycli *MyClient) myEventHandler(rawEvt interface{}) {
 			cleanSenderAlt := cleanSenderID(senderAltStr)
 			if cleanedLID, err := types.ParseJID(cleanSenderAlt); err == nil {
 				evt.Info.SenderAlt = cleanedLID
+			}
+		}
+
+		if meta := evt.Info.DeviceSentMeta; evt.Info.IsFromMe && !evt.Info.IsGroup && meta != nil {
+			destination, err := types.ParseJID(meta.DestinationJID)
+			if err == nil && destination.User != "" &&
+				(destination.Server == types.DefaultUserServer || destination.Server == types.HiddenUserServer) {
+				evt.Info.Chat = destination.ToNonAD()
 			}
 		}
 

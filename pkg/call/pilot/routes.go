@@ -55,6 +55,7 @@ func (p *Pilot) RegisterRoutes(router *gin.Engine, auth gin.HandlerFunc) {
 	routes.StaticFS("/ui", http.FS(assets))
 	routes.POST("/ticket", auth, p.ticket)
 	routes.GET("/socket", p.socket)
+	p.registerRecordings(routes.Group("", auth), authenticatedInstance)
 }
 
 // @Summary Emitir ticket do piloto de chamadas
@@ -69,14 +70,19 @@ func (p *Pilot) RegisterRoutes(router *gin.Engine, auth gin.HandlerFunc) {
 // @Failure 503 {object} pilotError "Instância desconectada"
 // @Router /call/pilot/ticket [post]
 func (p *Pilot) ticket(ctx *gin.Context) {
+	if instance := authenticatedInstance(ctx); instance != nil {
+		p.respondTicket(ctx, instance)
+	}
+}
+
+func authenticatedInstance(ctx *gin.Context) *instance_model.Instance {
 	value, _ := ctx.Get("instance")
 	instance, ok := value.(*instance_model.Instance)
 	if !ok || instance == nil {
 		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Chave de instância inválida."})
-		return
+		return nil
 	}
-
-	p.respondTicket(ctx, instance)
+	return instance
 }
 
 func (p *Pilot) respondTicket(ctx *gin.Context, instance *instance_model.Instance) {
@@ -96,7 +102,7 @@ func (p *Pilot) respondTicket(ctx *gin.Context, instance *instance_model.Instanc
 }
 
 // @Summary Abrir WebSocket de controle e áudio do piloto
-// @Description Envie o objeto JSON com ticket primeiro. Depois envie dial, answer, reject ou hangup. Os estados JSON incluem fase, número quando conhecido, horários e duração. Use direction com a fase ringing para distinguir a chamada recebida da chamada de saída que aguarda atendimento. O áudio usa PCM binário mono de 16 kHz, 16 bits little-endian, 960 amostras por quadro.
+// @Description Envie o objeto JSON com ticket primeiro. Depois envie dial, answer, reject ou hangup. Quando recordingAvailable for true, use record:true em dial ou answer para gravar. Os estados incluem a fase, telefone e nome quando disponíveis, horários e duração. Use direction com a fase ringing para distinguir chamadas recebidas e de saída. O áudio usa PCM binário mono de 16 kHz, 16 bits little-endian, 960 amostras por quadro.
 // @Tags Call
 // @Success 101 "Switching Protocols"
 // @Failure 400 "Upgrade WebSocket obrigatório"

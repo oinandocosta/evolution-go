@@ -63,6 +63,7 @@ import (
 	server_handler "github.com/evolution-foundation/evolution-go/pkg/server/handler"
 	storage_interfaces "github.com/evolution-foundation/evolution-go/pkg/storage/interfaces"
 	minio_storage "github.com/evolution-foundation/evolution-go/pkg/storage/minio"
+	"github.com/evolution-foundation/evolution-go/pkg/transcription"
 	user_handler "github.com/evolution-foundation/evolution-go/pkg/user/handler"
 	user_service "github.com/evolution-foundation/evolution-go/pkg/user/service"
 	whatsmeow_service "github.com/evolution-foundation/evolution-go/pkg/whatsmeow/service"
@@ -166,6 +167,27 @@ func setupRouter(ctx context.Context, db *gorm.DB, authDB *sql.DB, sqliteDB *sql
 	labelRepository := label_repository.NewLabelRepository(db)
 
 	callPilot := call_pilot.New(os.Getenv("MEOWCALLER_PILOT_INSTANCE_ID"))
+	language := os.Getenv("VOIP_TRANSCRIPTION_LANGUAGE")
+	messageWhisper, err := transcription.NewWhisper(os.Getenv("VOIP_TRANSCRIPTION_URL"), language)
+	if err != nil {
+		logger.LogError("Invalid voice message transcription configuration: %v", err)
+	}
+	callWhisper := messageWhisper
+	callTranscription := transcription.WhisperConfig{
+		Endpoint: strings.TrimSpace(os.Getenv("VOIP_RECORDINGS_TRANSCRIPTION_URL")),
+		Language: language,
+		Model:    strings.TrimSpace(os.Getenv("VOIP_RECORDINGS_TRANSCRIPTION_MODEL")),
+		APIKey:   strings.TrimSpace(os.Getenv("VOIP_RECORDINGS_TRANSCRIPTION_API_KEY")),
+	}
+	if callTranscription.Endpoint != "" || callTranscription.Model != "" || callTranscription.APIKey != "" {
+		callWhisper, err = transcription.NewWhisperWithConfig(callTranscription)
+		if err != nil {
+			logger.LogError("Invalid call transcription configuration: %v", err)
+		}
+	}
+	if err := callPilot.ConfigureRecordings(ctx, os.Getenv("VOIP_RECORDINGS_DIR"), callWhisper, os.Getenv("VOIP_RECORDINGS_RETENTION")); err != nil {
+		logger.LogError("Invalid VoIP recording configuration: %v", err)
+	}
 	whatsmeowService := whatsmeow_service.NewWhatsmeowService(
 		instanceRepository,
 		authDB,
@@ -236,6 +258,7 @@ func setupRouter(ctx context.Context, db *gorm.DB, authDB *sql.DB, sqliteDB *sql
 	auth := auth_middleware.NewMiddleware(config, instanceService)
 	callPilot.RegisterRoutes(r, auth.Auth)
 	callPilot.RegisterManagerRoutes(r, auth.AuthAdmin, whatsmeowService)
+	message_handler.RegisterAudioTranscriptionRoute(r, auth.Auth, messageWhisper)
 	dashboardService := dashboard.New(ctx, db, config.ClientName, version, instanceService.GetAll, callPilot.Enabled)
 	dashboardService.RegisterRoutes(r, auth.AuthAdmin)
 	callPilot.SetCallReporter(dashboardService.RecordCall)

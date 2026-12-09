@@ -81,6 +81,8 @@ botaoMutar.onclick = () => session.mute(!session.muted);
 seletorMicrofone.onchange = () => session.selectInput(seletorMicrofone.value).catch(mostrarErro);
 ```
 
-Exiba `phase`, `direction`, `contact.name`, `number` e `durationSeconds` conforme chegarem. Use `contact.referenceId` para abrir o registro associado quando seu backend fornecer esse valor. `ready` indica a conexão do gateway com o EvoGo e `available` indica se a instância pode iniciar uma ligação. Operadores autorizados recebem a disponibilidade da instância. O operador que controla a chamada recebe a oferta e o áudio. Use `await session.inputs()` para listar os microfones e `session.close()` ao sair.
+Exiba `phase`, `direction`, `contact.name` ou `contactName`, `number` e `durationSeconds` conforme chegarem. Use `contact.referenceId` para abrir o registro associado quando seu backend fornecer esse valor. `ready` indica a conexão do gateway com o EvoGo e `available` indica se a instância pode iniciar uma ligação. Operadores autorizados recebem a disponibilidade da instância. O operador que controla a chamada recebe a oferta e o áudio. Use `await session.inputs()` para listar os microfones e `session.close()` ao sair.
+
+Quando `recordingAvailable` estiver presente, ofereça a opção de gravar a chamada. Passe `{ record: true }` a `session.dial(numero, options)` ou `session.answer(options)` se o operador marcar a opção. Quando `recordingStatus` mudar para `ready` ou `partial`, use `callId` para buscar o WAV, iniciar a transcrição ou consultar seu resultado pelo backend do seu aplicativo. [Rotas de gravação e transcrição](./api-call.md#gravar-e-transcrever-chamadas)
 
 O exemplo HTML usa os mesmos métodos com botões nativos e mostra a transição visual. [Exemplo de discador do portal](../../../nandocosta/examples/portal-voip.html) · [Protocolo e estados do EvoGo](./api-call.md)

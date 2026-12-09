@@ -1,4 +1,71 @@
 definitions:
+  github_com_evolution-foundation_evolution-go_pkg_call_recording.Info:
+    properties:
+      audioExpiresAt:
+        type: string
+        format: date-time
+      callId:
+        type: string
+      channels:
+        type: integer
+      sampleRate:
+        type: integer
+      status:
+        type: string
+      transcriptionAvailable:
+        type: boolean
+    type: object
+  github_com_evolution-foundation_evolution-go_pkg_call_recording.Segment:
+    properties:
+      endSeconds:
+        type: number
+      speaker:
+        type: string
+      startSeconds:
+        type: number
+      text:
+        type: string
+    type: object
+  github_com_evolution-foundation_evolution-go_pkg_call_recording.Transcript:
+    properties:
+      callId:
+        type: string
+      segments:
+        items:
+          $ref: '#/definitions/github_com_evolution-foundation_evolution-go_pkg_call_recording.Segment'
+        type: array
+      status:
+        type: string
+    type: object
+  github_com_evolution-foundation_evolution-go_pkg_transcription.Segment:
+    properties:
+      endSeconds:
+        type: number
+      startSeconds:
+        type: number
+      text:
+        type: string
+    type: object
+  pkg_message_handler.voiceAudioRequest:
+    properties:
+      base64:
+        type: string
+      messageId:
+        type: string
+    required:
+    - base64
+    type: object
+  pkg_message_handler.voiceTranscription:
+    properties:
+      messageId:
+        type: string
+      segments:
+        items:
+          $ref: '#/definitions/github_com_evolution-foundation_evolution-go_pkg_transcription.Segment'
+        type: array
+      text:
+        type: string
+    type: object
   pkg_call_pilot.instanceCallStatus:
     properties:
       busy:
@@ -7297,6 +7364,253 @@ info:
   title: Evolution GO
   version: "1.0"
 paths:
+  /call/pilot/socket:
+    get:
+      description: Envie o objeto JSON com ticket primeiro. Depois envie dial, answer,
+        reject ou hangup. Quando recordingAvailable for true, use record:true em dial
+        ou answer para gravar. Os estados incluem a fase, telefone e nome quando disponíveis,
+        horários e duração. Use direction com a fase ringing para distinguir chamadas
+        recebidas e de saída. O áudio usa PCM binário mono de 16 kHz, 16 bits little-endian,
+        960 amostras por quadro.
+      responses:
+        "101":
+          description: Switching Protocols
+        "400":
+          description: Upgrade WebSocket obrigatório
+        "403":
+          description: Origem do navegador recusada
+      summary: Abrir WebSocket de controle e áudio do piloto
+      tags:
+      - Call
+  /call/pilot/recordings/{callId}:
+    get:
+      parameters:
+      - description: Chave da instância
+        in: header
+        name: apikey
+        required: true
+        type: string
+      - description: ID da chamada
+        in: path
+        name: callId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_evolution-foundation_evolution-go_pkg_call_recording.Info'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/pkg_call_pilot.pilotError'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/pkg_call_pilot.pilotError'
+      summary: Consultar a gravação de uma chamada
+      tags:
+      - Call
+  /call/pilot/recordings/{callId}/audio:
+    get:
+      description: WAV PCM de 16 kHz. Operador no canal esquerdo e contato no canal
+        direito.
+      parameters:
+      - description: Chave da instância
+        in: header
+        name: apikey
+        required: true
+        type: string
+      - description: ID da chamada
+        in: path
+        name: callId
+        required: true
+        type: string
+      produces:
+      - audio/wav
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/pkg_call_pilot.pilotError'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/pkg_call_pilot.pilotError'
+        "410":
+          description: Gone
+          schema:
+            $ref: '#/definitions/pkg_call_pilot.pilotError'
+      summary: Baixar áudio estéreo de uma chamada
+      tags:
+      - Call
+  /call/pilot/recordings/{callId}/transcript:
+    get:
+      description: GET consulta por callId. POST inicia em segundo plano, se houver áudio disponível e um transcritor configurado. A transcrição pronta permanece disponível após a expiração do áudio.
+      parameters:
+      - description: Chave da instância
+        in: header
+        name: apikey
+        required: true
+        type: string
+      - description: ID da chamada
+        in: path
+        name: callId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_evolution-foundation_evolution-go_pkg_call_recording.Transcript'
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/github_com_evolution-foundation_evolution-go_pkg_call_recording.Transcript'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/pkg_call_pilot.pilotError'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/pkg_call_pilot.pilotError'
+        "410":
+          description: Gone
+          schema:
+            $ref: '#/definitions/pkg_call_pilot.pilotError'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/pkg_call_pilot.pilotError'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/pkg_call_pilot.pilotError'
+      summary: Consultar ou iniciar transcrição de chamada
+      tags:
+      - Call
+    post:
+      description: GET consulta por callId. POST inicia em segundo plano, se houver áudio disponível e um transcritor configurado. A transcrição pronta permanece disponível após a expiração do áudio.
+      parameters:
+      - description: Chave da instância
+        in: header
+        name: apikey
+        required: true
+        type: string
+      - description: ID da chamada
+        in: path
+        name: callId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_evolution-foundation_evolution-go_pkg_call_recording.Transcript'
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/github_com_evolution-foundation_evolution-go_pkg_call_recording.Transcript'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/pkg_call_pilot.pilotError'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/pkg_call_pilot.pilotError'
+        "410":
+          description: Gone
+          schema:
+            $ref: '#/definitions/pkg_call_pilot.pilotError'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/pkg_call_pilot.pilotError'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/pkg_call_pilot.pilotError'
+      summary: Consultar ou iniciar transcrição de chamada
+      tags:
+      - Call
+  /message/audio/transcribe:
+    post:
+      consumes:
+      - application/json
+      description: Envie o arquivo do áudio recebido no webhook ou em downloadmedia.
+        O EvoGo gera a transcrição com o serviço configurado no servidor. O arquivo
+        deve ter até 10 MiB e 2 minutos. Use messageId para correlacionar a resposta.
+      parameters:
+      - description: Chave da instância
+        in: header
+        name: apikey
+        required: true
+        type: string
+      - description: Base64 do evento de mídia ou data URL de downloadmedia. messageId
+          é opcional.
+        in: body
+        name: audio
+        required: true
+        schema:
+          $ref: '#/definitions/pkg_message_handler.voiceAudioRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/pkg_message_handler.voiceTranscription'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/gin.H'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/gin.H'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/gin.H'
+        "415":
+          description: Unsupported Media Type
+          schema:
+            $ref: '#/definitions/gin.H'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/gin.H'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/gin.H'
+        "502":
+          description: Bad Gateway
+          schema:
+            $ref: '#/definitions/gin.H'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/gin.H'
+        "504":
+          description: Gateway Timeout
+          schema:
+            $ref: '#/definitions/gin.H'
+      summary: Transcrever um áudio de mensagem
+      tags:
+      - Message
   /call/pilot/instances/{instanceId}:
     get:
       parameters:
@@ -7424,23 +7738,6 @@ paths:
           schema:
             $ref: '#/definitions/pkg_call_pilot.pilotError'
       summary: Emitir ticket para a instância selecionada no Manager
-      tags:
-      - Call
-  /call/pilot/socket:
-    get:
-      description: Envie o objeto JSON com ticket primeiro. Depois envie dial, answer,
-        reject ou hangup. Os estados JSON incluem fase, número quando conhecido, horários
-        e duração. Use direction com a fase ringing para distinguir a chamada recebida
-        da chamada de saída que aguarda atendimento. O áudio usa PCM binário mono de
-        16 kHz, 16 bits little-endian, 960 amostras por quadro.
-      responses:
-        "101":
-          description: Switching Protocols
-        "400":
-          description: Upgrade WebSocket obrigatório
-        "403":
-          description: Origem do navegador recusada
-      summary: Abrir WebSocket de controle e áudio do piloto
       tags:
       - Call
   /call/pilot/ticket:

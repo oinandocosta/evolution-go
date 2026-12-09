@@ -12,9 +12,9 @@ export function openCallSocket({ url, ticket, instanceId, signal, onState, onAud
             get connected() {
                 return authenticated && socket.readyState === WebSocket.OPEN;
             },
-            command(action, { number, callId } = {}) {
+            command(action, { number, callId, record } = {}) {
                 if (!this.connected) return false;
-                socket.send(JSON.stringify({ action, number, callId }));
+                socket.send(JSON.stringify({ action, number, callId, record: record || undefined }));
                 return true;
             },
             sendAudio(pcm) {

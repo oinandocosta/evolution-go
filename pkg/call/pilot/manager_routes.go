@@ -43,6 +43,9 @@ func (p *Pilot) RegisterManagerRoutes(router *gin.Engine, auth gin.HandlerFunc, 
 	routes.GET("", handler.status)
 	routes.POST("/enable", handler.enable)
 	routes.POST("/ticket", handler.ticket)
+	p.registerRecordings(routes, func(c *gin.Context) *instance_model.Instance {
+		return withCallInstance(c, instances.CallInstance)
+	})
 }
 
 func (h managerCalls) statusOf(instance *instance_model.Instance) instanceCallStatus {
