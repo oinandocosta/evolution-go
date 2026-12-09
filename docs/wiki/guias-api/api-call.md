@@ -82,7 +82,7 @@ Os WAVs novos expiram **24 horas** após a gravação ser salva. Configure `VOIP
 
 ### Transcrição local
 
-Rode o servidor `whisper.cpp` com um modelo multilíngue em uma rede privada e configure a URL completa de inferência. Essa configuração atende às mensagens e também às chamadas quando elas usam o transcritor local. [Configuração do whisper.cpp](https://github.com/ggml-org/whisper.cpp/tree/master/examples/server)
+Rode o servidor `whisper.cpp` com um modelo multilíngue em uma rede privada e configure a URL completa de inferência. Um transcritor local de mensagens é compartilhado com as chamadas quando as variáveis `VOIP_RECORDINGS_TRANSCRIPTION_*` estão ausentes. Para usar o local só nas chamadas, defina apenas `VOIP_RECORDINGS_TRANSCRIPTION_URL` com a URL privada. Para desligar a transcrição de chamadas e manter o WAV, defina essa variável com valor vazio e deixe o modelo e a chave de chamadas vazios. [Configuração do whisper.cpp](https://github.com/ggml-org/whisper.cpp/tree/master/examples/server)
 
 ~~~dotenv
 VOIP_RECORDINGS_DIR=/app/private-recordings
@@ -126,7 +126,7 @@ networks:
 
 ### Transcrição por API externa
 
-Para gravações de chamadas, o EvoGo aceita serviços com a API de transcrição compatível com a OpenAI e resposta `verbose_json` com tempos por trecho. Configure a URL HTTPS e preencha a chave do provedor nas variáveis do backend do EvoGo. A rota de áudio das mensagens continua usando `VOIP_TRANSCRIPTION_URL`.
+O EvoGo aceita serviços com a API de transcrição compatível com a OpenAI e resposta `verbose_json` com tempos por trecho. Configure URL HTTPS, modelo e chave nas variáveis de cada fluxo. As gravações de chamadas usam `VOIP_RECORDINGS_TRANSCRIPTION_*`. Um provedor externo configurado para mensagens atende apenas a rota de mensagens. Para usar o mesmo provedor nos dois fluxos, configure os dois conjuntos. [Transcrição de áudios de mensagens](./api-messages.md#transcrever-um-áudio-de-mensagem)
 
 Exemplo com Groq.
 

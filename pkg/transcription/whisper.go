@@ -59,6 +59,9 @@ func NewWhisperWithConfig(config WhisperConfig) (*Whisper, error) {
 		address.Hostname() == "" || address.User != nil || address.Fragment != "" {
 		return nil, errors.New("configure uma URL HTTP ou HTTPS para o transcritor")
 	}
+	if model == "" && strings.HasSuffix(strings.TrimSuffix(address.Path, "/"), "/audio/transcriptions") {
+		return nil, errors.New("configure o modelo e a chave para usar a API de transcrição")
+	}
 	if model != "" && address.Scheme != "https" {
 		return nil, errors.New("use HTTPS ao configurar uma chave do transcritor")
 	}

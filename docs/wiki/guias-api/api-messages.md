@@ -1081,11 +1081,22 @@ curl -X POST http://localhost:4000/message/downloadimage \
 
 ---
 
-### Transcrever Áudio Recebido
+### Transcrever um áudio de mensagem
 
 O EvoGo transcreve o áudio enviado pelo integrador com o transcritor configurado no servidor. A transcrição que aparece no WhatsApp é gerada no aparelho. [Como funcionam as transcrições do WhatsApp](https://blog.whatsapp.com/introducing-voice-message-transcripts)
 
-Configure `VOIP_TRANSCRIPTION_URL` com a URL privada do `whisper.cpp` para mensagens enviadas ou recebidas. Os provedores externos configurados em `VOIP_RECORDINGS_TRANSCRIPTION_URL` atendem às gravações de chamadas. [Configuração de transcrição](./api-call.md#gravar-e-transcrever-chamadas)
+Para áudios de mensagens enviadas ou recebidas, use as variáveis `VOIP_TRANSCRIPTION_*`. Com `whisper.cpp` local, configure apenas a URL privada de inferência. Para usar Groq ou OpenAI, configure a URL HTTPS, o modelo e a chave. Guarde a chave nas variáveis privadas do backend. A transcrição das chamadas tem configuração própria. [Configuração das chamadas](./api-call.md#gravar-e-transcrever-chamadas)
+
+Exemplo com Groq.
+
+~~~dotenv
+VOIP_TRANSCRIPTION_URL=https://api.groq.com/openai/v1/audio/transcriptions
+VOIP_TRANSCRIPTION_MODEL=whisper-large-v3
+VOIP_TRANSCRIPTION_API_KEY=
+VOIP_TRANSCRIPTION_LANGUAGE=pt
+~~~
+
+Na OpenAI, use `https://api.openai.com/v1/audio/transcriptions` com o modelo `whisper-1`. [Groq](https://console.groq.com/docs/speech-to-text) · [OpenAI](https://developers.openai.com/api/docs/guides/speech-to-text)
 
 O seu backend pode usar `event.Message.base64`, baixar o arquivo pelo `event.Message.mediaUrl` da sua configuração ou reaproveitar `data.base64` de `POST /message/downloadmedia`. Envie o conteúdo em base64 puro ou como data URL. `messageId` só correlaciona a resposta com a mensagem original. Use a chave da instância no cabeçalho `apikey`.
 

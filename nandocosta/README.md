@@ -8,7 +8,7 @@ No menu do Manager, **Documentação** abre o guia VoIP. O **API Tester** permit
 
 O Manager inclui discador por instância, áudio bidirecional, toque, controle de microfone, contato e duração. Aplicativos externos podem usar o discador JavaScript ou controlar o próprio fluxo de atendimento com o gateway de chamadas. [Discador externo](../docs/wiki/guias-api/discador-externo.md)
 
-A gravação opcional separa operador e contato em WAV estéreo. O áudio novo expira em 24 horas por padrão e o prazo é configurável. A transcrição concluída continua disponível. É possível configurar o Whisper local ou um serviço externo só para transcrever as gravações de chamadas. [Configuração e API de gravação](../docs/wiki/guias-api/api-call.md#gravar-e-transcrever-chamadas)
+A gravação opcional separa operador e contato em WAV estéreo. O áudio novo expira em 24 horas por padrão e o prazo é configurável. A transcrição concluída continua disponível. É possível configurar Whisper local, Groq ou OpenAI separadamente para gravações de chamadas e áudios de mensagens. [Configuração e API de gravação](../docs/wiki/guias-api/api-call.md#gravar-e-transcrever-chamadas)
 
 As correções da comunidade incluem a validação da lista de participantes de grupo, o destino de mensagens enviadas por aparelhos vinculados e o suporte à exclusão por administrador de grupo. [PR #180](https://github.com/evolution-foundation/evolution-go/pull/180) · [PR #191](https://github.com/evolution-foundation/evolution-go/pull/191) · [PR #252](https://github.com/evolution-foundation/evolution-go/pull/252)
 

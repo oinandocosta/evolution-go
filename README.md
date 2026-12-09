@@ -18,7 +18,7 @@ O piloto integra a biblioteca MeowCaller ao cliente Whatsmeow da instância já 
 
 Sistemas externos podem usar o discador flutuante ou montar sua própria interface JavaScript com a API de chamadas e o áudio por WebSocket. O gateway encaminha ofertas ao operador indicado pelo aplicativo integrado. [Guia do piloto](nandocosta/MEOWCALLER-PILOT.md) · [Integração e API](docs/wiki/guias-api/api-call.md) · [Discador para sistemas externos](docs/wiki/guias-api/discador-externo.md)
 
-O discador pode gravar chamadas em WAV estéreo, com um canal por participante. Os arquivos novos expiram em 24 horas por padrão, com prazo configurável. As transcrições concluídas continuam disponíveis e identificam o operador, o contato e os tempos de cada trecho. As chamadas podem usar Whisper local ou um provedor externo como Groq ou OpenAI. [Gravação, retenção e transcrição](docs/wiki/guias-api/api-call.md#gravar-e-transcrever-chamadas)
+O discador pode gravar chamadas em WAV estéreo, com um canal por participante. Os arquivos novos expiram em 24 horas por padrão, com prazo configurável. As transcrições concluídas continuam disponíveis e identificam o operador, o contato e os tempos de cada trecho. Áudios de mensagens e gravações de chamadas podem usar Whisper local, Groq ou OpenAI com configuração por fluxo. [Gravação e transcrição de chamadas](docs/wiki/guias-api/api-call.md#gravar-e-transcrever-chamadas) · [Transcrição de áudios de mensagens](docs/wiki/guias-api/api-messages.md#transcrever-um-áudio-de-mensagem)
 
 No Manager, o Dashboard mostra o estado das instâncias, métricas de chamadas e relatórios com exportação CSV. O API Tester e o Swagger documentam as rotas HTTP. [Dashboard e relatórios](docs/wiki/guias-api/api-dashboard.md)
 
