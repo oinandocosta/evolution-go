@@ -10,7 +10,7 @@ O Manager inclui discador por instância, áudio bidirecional, toque, controle d
 
 A gravação opcional separa operador e contato em WAV estéreo. O áudio novo expira em 24 horas por padrão e o prazo é configurável. A transcrição concluída continua disponível. É possível configurar Whisper local, Groq ou OpenAI separadamente para gravações de chamadas e áudios de mensagens. [Configuração e API de gravação](../docs/wiki/guias-api/api-call.md#gravar-e-transcrever-chamadas)
 
-As correções da comunidade incluem a validação da lista de participantes de grupo, o destino de mensagens enviadas por aparelhos vinculados e o suporte à exclusão por administrador de grupo. [PR #180](https://github.com/evolution-foundation/evolution-go/pull/180) · [PR #191](https://github.com/evolution-foundation/evolution-go/pull/191) · [PR #252](https://github.com/evolution-foundation/evolution-go/pull/252)
+As correções da comunidade preservam a animação das figurinhas WebP enviadas por URL, validam a lista de participantes de grupo, corrigem o destino de mensagens enviadas por aparelhos vinculados e permitem a exclusão por administrador de grupo. [PR #166](https://github.com/evolution-foundation/evolution-go/pull/166) · [PR #180](https://github.com/evolution-foundation/evolution-go/pull/180) · [PR #191](https://github.com/evolution-foundation/evolution-go/pull/191) · [PR #252](https://github.com/evolution-foundation/evolution-go/pull/252)
 
 ## Publicada 0.7.3-nc.1
 

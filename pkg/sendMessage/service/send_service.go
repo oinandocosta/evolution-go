@@ -1565,53 +1565,23 @@ func (s *sendService) sendPollWithRetry(data *PollStruct, instance *instance_mod
 	return nil, fmt.Errorf("failed to send poll after %d attempts", maxRetries)
 }
 
-func convertToWebP(imageData string) ([]byte, error) {
-	var img image.Image
-	var err error
-
-	resp, err := http.Get(imageData)
-	if err != nil {
-		return nil, fmt.Errorf("failed to fetch image from URL: %v", err)
-	}
-	defer resp.Body.Close()
-
-	img, _, err = image.Decode(resp.Body)
-	if err != nil {
-		return nil, fmt.Errorf("failed to decode image: %v", err)
-	}
-
-	var webpBuffer bytes.Buffer
-	err = webp.Encode(&webpBuffer, img, &webp.Options{Lossless: false, Quality: 80})
-	if err != nil {
-		return nil, fmt.Errorf("failed to encode image to WebP: %v", err)
-	}
-
-	return webpBuffer.Bytes(), nil
-}
-
 func (s *sendService) SendSticker(data *StickerStruct, instance *instance_model.Instance) (*MessageSendStruct, error) {
 	client, err := s.ensureClientConnected(instance.Id)
 	if err != nil {
 		return nil, err
 	}
 
-	var uploaded whatsmeow.UploadResponse
-	var filedata []byte
-
-	if strings.HasPrefix(data.Sticker, "http") {
-		webpData, err := convertToWebP(data.Sticker)
-		if err != nil {
-			return nil, fmt.Errorf("failed to convert image to WebP: %v", err)
-		}
-
-		filedata = webpData
-
-		uploaded, err = client.Upload(context.Background(), filedata, whatsmeow.MediaImage)
-		if err != nil {
-			return nil, fmt.Errorf("failed to upload sticker: %v", err)
-		}
-	} else {
+	if !strings.HasPrefix(data.Sticker, "http") {
 		return nil, fmt.Errorf("invalid sticker URL")
+	}
+	filedata, animated, err := prepareStickerWebP(data.Sticker)
+	if err != nil {
+		return nil, fmt.Errorf("failed to prepare sticker: %w", err)
+	}
+
+	uploaded, err := client.Upload(context.Background(), filedata, whatsmeow.MediaImage)
+	if err != nil {
+		return nil, fmt.Errorf("failed to upload sticker: %v", err)
 	}
 
 	msg := &waE2E.Message{StickerMessage: &waE2E.StickerMessage{
@@ -1623,6 +1593,9 @@ func (s *sendService) SendSticker(data *StickerStruct, instance *instance_model.
 		FileSHA256:    uploaded.FileSHA256,
 		FileLength:    proto.Uint64(uint64(len(filedata))),
 	}}
+	if animated {
+		msg.StickerMessage.IsAnimated = proto.Bool(true)
+	}
 
 	message, err := s.SendMessage(instance, msg, "StickerMessage", &SendDataStruct{
 		Id:           data.Id,

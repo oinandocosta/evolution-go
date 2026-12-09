@@ -2,9 +2,13 @@
 
 Este fork reúne correções da comunidade e adaptações próprias sobre a [Evolution GO original](https://github.com/evolution-foundation/evolution-go), preservando atribuição, avisos legais e ativação. Não é uma versão oficial da Evolution Foundation.
 
-**A versão `0.7.3-nc.2` reúne o piloto VoIP, o Dashboard do Manager e correções da comunidade.** A publicação das imagens Linux AMD64 e ARM64 passa por testes nativos nas duas arquiteturas. [Notas da versão](nandocosta/README.md#versão-073-nc2) · [Releases do fork](https://github.com/oinandocosta/evolution-go/releases)
+**A versão `0.7.3-nc.2` reúne o piloto VoIP, o Dashboard do Manager e correções da comunidade.** A publicação das imagens Linux AMD64 e ARM64 passa por testes nativos nas duas arquiteturas. [Notas da versão](nandocosta/README.md#versão-073-nc2) · [Release no GitHub](https://github.com/oinandocosta/evolution-go/releases/tag/0.7.3-nc.2)
 
-- [Imagem e tags no Docker Hub](https://hub.docker.com/r/nandocosta/evolution-go/tags).
+```sh
+docker pull nandocosta/evolution-go:0.7.3-nc.2
+```
+
+- [Imagem versionada e demais tags no Docker Hub](https://hub.docker.com/r/nandocosta/evolution-go/tags?name=0.7.3-nc.2).
 - [Notas da distribuição e atualização da imagem](nandocosta/README.md).
 - [Todas as alterações, PRs de origem, testes e limites](nandocosta/TRANSPARENCIA.md).
 - [Preparação e validação ARM64](nandocosta/ARM64.md).

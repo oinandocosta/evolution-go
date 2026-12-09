@@ -53,6 +53,10 @@
   "production_deployed": false,
   "previous_release": "0.7.3-nc.1",
   "partial_prs": {
+    "166": {
+      "commit": "78033119555249563e9de0fa0f92b43424f386d8",
+      "included": ["Preserve existing WebP sticker bytes and animation metadata with a bounded download and container checks"]
+    },
     "180": {
       "commit": "7199e0f2835db3678879dd9193d042db004935c9",
       "included": ["Array-aware group participant validation while retaining the existing group JID check"]
