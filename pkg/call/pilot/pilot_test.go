@@ -69,7 +69,7 @@ func (f *testCall) Receive(sink meowcaller.AudioSink) {
 	f.sink = sink
 }
 
-func newTestPilot(t *testing.T, dial func(context.Context, string) (voiceCall, error)) (*Pilot, *binding, *gin.Engine) {
+func newTestPilot(t *testing.T, dial func(context.Context, string) (voiceCall, types.JID, error)) (*Pilot, *binding, *gin.Engine) {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
@@ -226,10 +226,12 @@ func checkBidirectionalAudio(t *testing.T, ws *websocket.Conn, call *testCall) {
 
 func TestPilotDialAndAnswerWithBidirectionalAudio(t *testing.T) {
 	outgoing := newTestCall("outgoing-id", meowcaller.CallPhaseCalling)
+	outgoing.peer = types.NewJID("112233445566779", types.HiddenUserServer)
+	outgoingPhone := types.NewJID("15550100001", types.DefaultUserServer)
 	targets := make(chan string, 1)
-	pilot, session, router := newTestPilot(t, func(_ context.Context, number string) (voiceCall, error) {
+	pilot, session, router := newTestPilot(t, func(_ context.Context, number string) (voiceCall, types.JID, error) {
 		targets <- number
-		return outgoing, nil
+		return outgoing, outgoingPhone, nil
 	})
 	if err := pilot.ConfigureRecordings(t.Context(), t.TempDir(), nil, ""); err != nil {
 		t.Fatal(err)
@@ -239,7 +241,8 @@ func TestPilotDialAndAnswerWithBidirectionalAudio(t *testing.T) {
 	alternate := types.NewJID("15550100002", types.DefaultUserServer)
 	session.contact = func(ctx context.Context, peer, alias types.JID) callContact {
 		return lookupCallContact(ctx, testContactDevice(map[types.JID]types.ContactInfo{
-			alternate: {FullName: "Contato de teste"},
+			outgoingPhone: {FullName: "Contato discado"},
+			alternate:     {FullName: "Contato de teste"},
 		}, nil), peer, alias)
 	}
 	server := httptest.NewServer(router)
@@ -255,6 +258,9 @@ func TestPilotDialAndAnswerWithBidirectionalAudio(t *testing.T) {
 	started := waitPhase(t, ws, "calling")
 	if started.Direction != "outgoing" || started.CallID != outgoing.ID() || <-targets != "+15550100001" {
 		t.Fatalf("wrong outgoing call: %+v", started)
+	}
+	if started.Number != "+15550100001" || started.ContactName != "Contato discado" || started.Peer != outgoing.peer.String() {
+		t.Fatalf("wrong outgoing contact on dial: %+v", started)
 	}
 	outgoing.setPhase(meowcaller.CallPhaseActive)
 	waitPhase(t, ws, "active")
@@ -379,7 +385,9 @@ func TestRemoteHangupEndsAnOutgoingCallThatIsStillConnecting(t *testing.T) {
 	underlying := newTestCall("remote-hangup", meowcaller.CallPhaseConnecting)
 	outgoing := &outgoingCall{voiceCall: underlying}
 	outgoing.accepted.Store(true)
-	_, _, router := newTestPilot(t, func(context.Context, string) (voiceCall, error) { return outgoing, nil })
+	_, _, router := newTestPilot(t, func(context.Context, string) (voiceCall, types.JID, error) {
+		return outgoing, types.EmptyJID, nil
+	})
 	server := httptest.NewServer(router)
 	defer server.Close()
 	ws := openConsole(t, server.URL, postTicket(t, server.URL, "pilot-fixture-key", http.StatusOK))
@@ -439,8 +447,8 @@ func TestPilotTwoInstancesKeepCallsAndAudioIndependent(t *testing.T) {
 	})
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	first := &binding{instanceID: "first", ctx: ctx, ready: func() bool { return true }, dial: func(context.Context, string) (voiceCall, error) {
-		return firstCall, nil
+	first := &binding{instanceID: "first", ctx: ctx, ready: func() bool { return true }, dial: func(context.Context, string) (voiceCall, types.JID, error) {
+		return firstCall, types.EmptyJID, nil
 	}}
 	second := &binding{instanceID: "second", ctx: ctx, ready: func() bool { return true }}
 	pilot.bindings["first"] = first

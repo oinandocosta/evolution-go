@@ -16,8 +16,9 @@ import (
 )
 
 const (
-	Processing = "processing"
-	Idle       = "idle"
+	Processing       = "processing"
+	Idle             = "idle"
+	rateLimitFailure = "rate_limit"
 )
 
 var (
@@ -35,6 +36,8 @@ type Transcript struct {
 	CallID   string    `json:"callId"`
 	Status   string    `json:"status"`
 	Segments []Segment `json:"segments,omitempty"`
+	RetryAt  time.Time `json:"retryAt,omitzero"`
+	Failure  string    `json:"failure,omitempty"`
 }
 
 // Transcript returns a single recording's status. A start request is idempotent
@@ -57,6 +60,7 @@ func (s *Store) Transcript(instanceID, callID string, start bool) (Transcript, e
 	}
 	if s.running == directory {
 		result.Status = Processing
+		result.RetryAt = s.retryAt
 		return result, nil
 	}
 	audio, _, err := s.Open(instanceID, callID)
@@ -65,8 +69,11 @@ func (s *Store) Transcript(instanceID, callID string, start bool) (Transcript, e
 	}
 	_ = audio.Close()
 	if !start {
-		if _, err := os.Stat(filepath.Join(directory, "transcript.failed")); err == nil {
+		if failure, err := os.ReadFile(filepath.Join(directory, "transcript.failed")); err == nil {
 			result.Status = Failed
+			if string(failure) == rateLimitFailure {
+				result.Failure = rateLimitFailure
+			}
 		}
 		return result, nil
 	}
@@ -87,17 +94,27 @@ func (s *Store) run(directory, callID string, release func()) {
 	defer func() {
 		s.mu.Lock()
 		s.running = ""
+		s.retryAt = time.Time{}
 		release()
 		s.mu.Unlock()
 	}()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 	defer cancel()
-	segments, err := segmentsFromRecording(ctx, s.whisper, filepath.Join(directory, "audio.wav"))
+	segments, err := segmentsFromRecording(ctx, s.whisper, filepath.Join(directory, "audio.wav"), func(retryAt time.Time) {
+		s.mu.Lock()
+		s.retryAt = retryAt
+		s.mu.Unlock()
+	})
 	if err == nil {
 		err = saveTranscript(directory, Transcript{CallID: callID, Status: Ready, Segments: segments})
 	}
 	if err != nil {
-		_ = os.WriteFile(filepath.Join(directory, "transcript.failed"), nil, 0600)
+		var failure []byte
+		var rateLimit *transcription.RateLimitError
+		if errors.As(err, &rateLimit) {
+			failure = []byte(rateLimitFailure)
+		}
+		_ = os.WriteFile(filepath.Join(directory, "transcript.failed"), failure, 0600)
 	} else {
 		_ = os.Remove(filepath.Join(directory, "transcript.failed"))
 	}
@@ -115,8 +132,8 @@ func saveTranscript(directory string, result Transcript) error {
 	return os.Rename(file.Name(), filepath.Join(directory, "transcript.json"))
 }
 
-func segmentsFromRecording(ctx context.Context, whisper *transcription.Whisper, path string) ([]Segment, error) {
-	const chunkBytes = sampleRate * 4 * 60
+func segmentsFromRecording(ctx context.Context, whisper *transcription.Whisper, path string, waiting func(time.Time)) ([]Segment, error) {
+	chunkBytes := sampleRate * 4 * whisper.RecordingChunkSeconds()
 	audio, err := os.Open(path)
 	if err != nil {
 		return nil, err
@@ -148,7 +165,7 @@ func segmentsFromRecording(ctx context.Context, whisper *transcription.Whisper, 
 			if len(pcm) == 0 {
 				continue
 			}
-			parts, err := whisper.Infer(ctx, pcm)
+			parts, err := inferRecordingChunk(ctx, whisper, pcm, waiting)
 			if err != nil {
 				return nil, err
 			}
@@ -166,6 +183,31 @@ func segmentsFromRecording(ctx context.Context, whisper *transcription.Whisper, 
 	}
 	sort.SliceStable(segments, func(i, j int) bool { return segments[i].StartSeconds < segments[j].StartSeconds })
 	return segments, nil
+}
+
+func inferRecordingChunk(ctx context.Context, whisper *transcription.Whisper, pcm []byte, waiting func(time.Time)) ([]transcription.Segment, error) {
+	backoff := time.Second
+	for {
+		parts, err := whisper.Infer(ctx, pcm)
+		var rateLimit *transcription.RateLimitError
+		if !errors.As(err, &rateLimit) {
+			return parts, err
+		}
+		retryAt := time.Now().Add(max(rateLimit.RetryAfter, backoff))
+		if deadline, ok := ctx.Deadline(); ok && !retryAt.Before(deadline) {
+			return nil, err
+		}
+		waiting(retryAt)
+		timer := time.NewTimer(time.Until(retryAt))
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return nil, ctx.Err()
+		case <-timer.C:
+		}
+		waiting(time.Time{})
+		backoff = min(2*backoff, time.Minute)
+	}
 }
 
 // Trim digital silence at the edges while leaving 250 ms of context for the recognizer.

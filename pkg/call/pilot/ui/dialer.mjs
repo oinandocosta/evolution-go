@@ -41,21 +41,7 @@ const dialerTemplate = `
             <section class="evogo-dialer-recording" data-dialer="recording" aria-label="Gravação da chamada" hidden>
                 <div class="evogo-dialer-record-heading">
                     <span class="evogo-dialer-recorder-icon">${waveformIcon}</span>
-                    <div>
-                        <p data-dialer="recordingStatus" role="status"></p>
-                        <small data-dialer="recordFormat" hidden>WAV estéreo · Operador à esquerda, contato à direita</small>
-                    </div>
-                </div>
-                <div class="evogo-dialer-record-actions" data-dialer="recordingActions" hidden>
-                    <button type="button" data-dialer="loadAudio" aria-expanded="false">${playIcon}<span data-dialer="listenLabel">Ouvir</span></button>
-                    <button type="button" data-dialer="download">${downloadIcon}<span data-dialer="downloadLabel">Baixar WAV</span></button>
-                </div>
-                <audio data-dialer="playback" controls preload="none" aria-label="Áudio da chamada" hidden></audio>
-                <p data-dialer="recordingError" class="evogo-dialer-error" role="alert" hidden></p>
-                <div class="evogo-dialer-transcript" data-dialer="transcript" hidden>
-                    <button type="button" data-dialer="transcribe" aria-expanded="false">${transcriptIcon}<span data-dialer="transcribeLabel">Gerar transcrição</span></button>
-                    <p data-dialer="transcriptStatus" class="evogo-dialer-note" role="status" hidden></p>
-                    <ol data-dialer="segments" hidden aria-label="Trechos da transcrição"></ol>
+                    <p data-dialer="recordingStatus" role="status"></p>
                 </div>
             </section>
             <form data-dialer="form" hidden>
@@ -63,6 +49,11 @@ const dialerTemplate = `
                 <div class="evogo-dialer-keypad" data-dialer="keypad" aria-label="Teclado numérico"></div>
                 <button type="submit" class="evogo-dialer-primary" data-dialer="dial">${phoneIcon} Ligar</button>
             </form>
+            <button type="button" class="evogo-dialer-record-link" data-dialer="openRecording" aria-haspopup="dialog" hidden>
+                <span class="evogo-dialer-recorder-icon">${waveformIcon}</span>
+                <span>Última gravação</span>
+                <span class="evogo-dialer-record-link-action" aria-hidden="true">Ver</span>
+            </button>
             <div class="evogo-dialer-actions" data-dialer="incoming" hidden>
                 <button type="button" class="evogo-dialer-primary" data-dialer="answer">${phoneIcon} Atender</button>
                 <button type="button" class="evogo-dialer-danger" data-dialer="reject">${hangupIcon} Recusar</button>
@@ -75,7 +66,27 @@ const dialerTemplate = `
             <button type="button" data-dialer="hangup" class="evogo-dialer-end" hidden><span>${hangupIcon}</span>Desligar</button>
             <button type="button" data-dialer="disconnect" hidden>Desconectar discador</button>
         </div>
-    </section>`;
+    </section>
+    <dialog class="evogo-dialer-record-dialog" data-dialer="recordingDialog">
+        <header class="evogo-dialer-header">
+            <div class="evogo-dialer-heading"><span class="evogo-dialer-heading-icon">${waveformIcon}</span><h2 data-dialer="recordingTitle">Última gravação</h2></div>
+            <button type="button" data-dialer="closeRecording" aria-label="Fechar gravação" autofocus><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+        </header>
+        <div class="evogo-dialer-body">
+            <p class="evogo-dialer-note">WAV estéreo · Operador à esquerda, contato à direita</p>
+            <div class="evogo-dialer-record-actions" data-dialer="recordingActions" hidden>
+                <button type="button" data-dialer="loadAudio" aria-expanded="false">${playIcon}<span data-dialer="listenLabel">Ouvir</span></button>
+                <button type="button" data-dialer="download">${downloadIcon}<span data-dialer="downloadLabel">Baixar WAV</span></button>
+            </div>
+            <audio data-dialer="playback" controls preload="none" aria-label="Áudio da chamada" hidden></audio>
+            <p data-dialer="recordingError" class="evogo-dialer-error" role="alert" hidden></p>
+            <div class="evogo-dialer-transcript" data-dialer="transcript" hidden>
+                <button type="button" data-dialer="transcribe" aria-expanded="false">${transcriptIcon}<span data-dialer="transcribeLabel">Gerar transcrição</span></button>
+                <p data-dialer="transcriptStatus" class="evogo-dialer-note" role="status" hidden></p>
+                <ol data-dialer="segments" hidden aria-label="Trechos da transcrição"></ol>
+            </div>
+        </div>
+    </dialog>`;
 
 function duration(total) {
     const seconds = Math.max(0, Math.floor(total || 0));
@@ -94,6 +105,10 @@ export function mountCallDialer(container, { instanceId, instanceName, loadInsta
     const fieldId = `evogo-dialer-${++dialerCount}`;
     fields.recordHint.id = `${fieldId}-record-hint`;
     fields.record.setAttribute("aria-describedby", fields.recordHint.id);
+    fields.recordingDialog.id = `${fieldId}-recording`;
+    fields.recordingTitle.id = `${fieldId}-recording-title`;
+    fields.recordingDialog.setAttribute("aria-labelledby", fields.recordingTitle.id);
+    fields.openRecording.setAttribute("aria-controls", fields.recordingDialog.id);
     fields.playback.id = `${fieldId}-playback`;
     fields.loadAudio.setAttribute("aria-controls", fields.playback.id);
     fields.segments.id = `${fieldId}-transcript`;
@@ -184,25 +199,32 @@ export function mountCallDialer(container, { instanceId, instanceName, loadInsta
         fields.record.disabled = !!pending;
         const status = state?.recordingStatus;
         const saved = status === "ready" || status === "partial";
+        const hasAudio = saved && !!recording?.audio;
+        const hasTranscript = saved && !!recording?.transcript && !!state?.transcriptionAvailable;
+        const showDetails = idle() && (hasAudio || hasTranscript);
         const text = {
             recording: state?.phase === "active" ? "Gravando em estéreo" : "",
             saving: "Salvando gravação…",
-            ready: "Gravação da última chamada",
-            partial: "Gravação parcial da última chamada",
+            ready: showDetails ? "" : "Gravação salva",
+            partial: showDetails ? "" : "Gravação parcial salva",
             empty: "A chamada terminou sem áudio gravado.",
             failed: "Não foi possível gravar a chamada.",
         }[status];
         fields.recording.hidden = !text;
         fields.recording.dataset.status = status || "";
         if (fields.recordingStatus.textContent !== (text || "")) fields.recordingStatus.textContent = text || "";
-        fields.recordFormat.hidden = !saved;
-        fields.recordingActions.hidden = !saved || !recording?.audio;
+        fields.openRecording.hidden = !showDetails;
+        fields.openRecording.disabled = !!pending;
+        const title = status === "partial" ? "Gravação parcial" : "Última gravação";
+        if (fields.recordingTitle.textContent !== title) fields.recordingTitle.textContent = title;
+        if (!showDetails && fields.recordingDialog.open) fields.recordingDialog.close();
+        fields.recordingActions.hidden = !hasAudio;
         fields.loadAudio.disabled = fields.download.disabled = !!audioLoading;
         fields.loadAudio.setAttribute("aria-expanded", String(audioOpen));
         fields.listenLabel.textContent = audioLoading === "play" ? "Carregando…" : audioOpen ? "Ocultar player" : "Ouvir";
         fields.downloadLabel.textContent = audioLoading === "download" ? "Preparando…" : "Baixar WAV";
         fields.playback.hidden = !audioOpen;
-        fields.transcript.hidden = !saved || !recording?.transcript || !state?.transcriptionAvailable;
+        fields.transcript.hidden = !hasTranscript;
         fields.transcribe.disabled = transcriptPending;
         fields.transcribe.setAttribute("aria-expanded", String(transcriptOpen));
         fields.transcribeLabel.textContent = transcriptPending ? "Transcrevendo…" :
@@ -212,6 +234,7 @@ export function mountCallDialer(container, { instanceId, instanceName, loadInsta
     }
 
     function clearRecording() {
+        if (fields.recordingDialog.open) fields.recordingDialog.close();
         recordRequest.abort();
         recordRequest = new AbortController();
         if (audioURL) URL.revokeObjectURL(audioURL);
@@ -251,7 +274,7 @@ export function mountCallDialer(container, { instanceId, instanceName, loadInsta
                 link.href = audioURL;
                 link.download = "ligacao.wav";
                 link.click();
-            } else {
+            } else if (fields.recordingDialog.open) {
                 audioOpen = true;
                 void fields.playback.play().catch(() => {});
             }
@@ -279,17 +302,28 @@ export function mountCallDialer(container, { instanceId, instanceName, loadInsta
         const id = selectedId;
         const callId = state.callId;
         transcriptPending = true;
-        fields.transcriptStatus.textContent = "Identificando as falas do operador e do contato.";
+        const transcribingLabel = "Identificando as falas do operador e do contato.";
+        fields.transcriptStatus.textContent = transcribingLabel;
         renderRecording();
         try {
             let result = await recording.transcript(signal, id, callId, true);
             while (result.status === "processing" && !signal.aborted) {
-                await new Promise((resolve) => setTimeout(resolve, 1000));
+                const untilRetry = Date.parse(result.retryAt) - Date.now();
+                const message = untilRetry > 0
+                    ? "Limite de uso atingido. A transcrição será retomada automaticamente."
+                    : transcribingLabel;
+                if (fields.transcriptStatus.textContent !== message) fields.transcriptStatus.textContent = message;
+                const pollInterval = untilRetry > 0 ? Math.min(15000, Math.max(1000, untilRetry)) : 1000;
+                await new Promise((resolve) => setTimeout(resolve, pollInterval));
                 signal.throwIfAborted();
                 result = await recording.transcript(signal, id, callId, false);
             }
             signal.throwIfAborted();
-            if (result.status !== "ready") throw new Error("Não foi possível concluir a transcrição. Tente novamente.");
+            if (result.status !== "ready") {
+                throw new Error(result.failure === "rate_limit"
+                    ? "O transcritor atingiu o limite de uso. Tente novamente mais tarde."
+                    : "Não foi possível concluir a transcrição. Tente novamente.");
+            }
             const segments = result.segments || [];
             for (const segment of segments) {
                 const item = document.createElement("li");
@@ -373,6 +407,7 @@ export function mountCallDialer(container, { instanceId, instanceName, loadInsta
                 url, ticket, instanceId: id, signal,
                 onState: (update) => {
                     if (signal.aborted) return;
+                    const reviewingRecording = fields.recordingDialog.open;
                     if (state?.callId !== update.callId) clearRecording();
                     const changedPhase = state?.phase !== update.phase || state?.callId !== update.callId;
                     if (changedPhase) pending = "";
@@ -381,6 +416,7 @@ export function mountCallDialer(container, { instanceId, instanceName, loadInsta
                     if (changedPhase && state.phase === "ended") media.stop({ playEndedTone: true });
                     else media.setRingback(ringback());
                     render();
+                    if (reviewingRecording && incoming() && !fields.recordingDialog.open) fields.answer.focus();
                     onState?.(update);
                 },
                 onAudio: (pcm) => media.play(pcm),
@@ -541,6 +577,9 @@ export function mountCallDialer(container, { instanceId, instanceName, loadInsta
         }
     });
     fields.disconnect.addEventListener("click", () => session?.close());
+    fields.openRecording.addEventListener("click", () => fields.recordingDialog.showModal());
+    fields.closeRecording.addEventListener("click", () => fields.recordingDialog.close());
+    fields.recordingDialog.addEventListener("close", () => fields.playback.pause());
     fields.loadAudio.addEventListener("click", () => void loadAudio());
     fields.download.addEventListener("click", () => void loadAudio(true));
     fields.transcribe.addEventListener("click", () => void transcribe());

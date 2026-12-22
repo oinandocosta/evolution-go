@@ -68,7 +68,7 @@ Exemplo de comando `{"action":"hangup","callId":"CALL_ID"}`. Falhas de comando c
 
 Se o áudio não conectar em 20 segundos após o atendimento, o piloto encerra a chamada e informa a falha em uma mensagem `error`. A sessão permanece disponível para a próxima chamada.
 
-`direction` é `incoming` ou `outgoing`. `callId`, `direction` e `peer` aparecem quando existe uma chamada identificada. `number` traz o telefone discado ou o telefone de origem quando a oferta do WhatsApp ou a sessão associar um número ao contato. Em chamadas recebidas, `contactName` traz o nome salvo na agenda, o nome comercial ou o nome de perfil disponível na sessão. Os dois campos de identificação são opcionais. Os horários são enviados em RFC 3339. `startedAt` indica o início, `connectedAt` indica quando o áudio conectou e `endedAt` indica o fim. `durationSeconds` conta o tempo com áudio ativo e mantém o valor final em `ended`.
+`direction` é `incoming` ou `outgoing`. `callId`, `direction` e `peer` aparecem quando existe uma chamada identificada. `number` traz o telefone discado ou o telefone de origem quando a oferta do WhatsApp ou a sessão associar um número ao contato. Em ambos os sentidos, `contactName` traz o nome salvo na agenda, o nome comercial ou o nome de perfil disponível na sessão. Os dois campos de identificação são opcionais. Os horários são enviados em RFC 3339. `startedAt` indica o início, `connectedAt` indica quando o áudio conectou e `endedAt` indica o fim. `durationSeconds` conta o tempo com áudio ativo e mantém o valor final em `ended`.
 
 Use `peer` como um JID, inclusive quando terminar em `@lid`. Consulte `POST /user/info` com `{"number":["JID_DO_PEER"]}` e a chave da mesma instância para obter os dados disponíveis. Para a agenda e a foto, consulte o [guia de usuários](./api-user.md). A disponibilidade de cada informação depende do WhatsApp e da relação entre as contas.
 
@@ -76,19 +76,20 @@ Use uma mensagem binária por quadro durante `active`. Cada quadro carrega 960 a
 
 ## Gravar e transcrever chamadas
 
-Defina `VOIP_RECORDINGS_DIR` com o caminho absoluto de um volume privado e persistente. `VOIP_TRANSCRIPTION_LANGUAGE` usa `auto` por padrão. Use `pt` para fixar o português.
+Defina `VOIP_RECORDINGS_DIR` com o caminho absoluto de um volume privado e persistente. Use `VOIP_RECORDINGS_TRANSCRIPTION_LANGUAGE=pt` para fixar o português nas chamadas ou `auto` para o provedor detectar o idioma. Se a variável estiver vazia ou ausente, as gravações herdam `VOIP_TRANSCRIPTION_LANGUAGE`, cujo padrão é `auto`.
 
 Os WAVs novos expiram **24 horas** após a gravação ser salva. Configure `VOIP_RECORDINGS_RETENTION` com uma duração como `48h` ou `168h`. O valor `0` conserva os WAVs novos sem prazo. Cada gravação recebe o prazo vigente ao ser salva. As gravações anteriores sem prazo continuam disponíveis. O EvoGo bloqueia o áudio no horário de expiração e limpa o arquivo no próximo ciclo, a cada 5 minutos. Se uma transcrição estiver em andamento, a limpeza espera a conclusão. A transcrição pronta continua disponível pelo mesmo `callId`.
 
 ### Transcrição local
 
-Rode o servidor `whisper.cpp` com um modelo multilíngue em uma rede privada e configure a URL completa de inferência. Um transcritor local de mensagens é compartilhado com as chamadas quando as variáveis `VOIP_RECORDINGS_TRANSCRIPTION_*` estão ausentes. Para usar o local só nas chamadas, defina apenas `VOIP_RECORDINGS_TRANSCRIPTION_URL` com a URL privada. Para desligar a transcrição de chamadas e manter o WAV, defina essa variável com valor vazio e deixe o modelo e a chave de chamadas vazios. [Configuração do whisper.cpp](https://github.com/ggml-org/whisper.cpp/tree/master/examples/server)
+Rode o servidor `whisper.cpp` com um modelo multilíngue em uma rede privada e configure a URL completa de inferência. Quando a URL, o modelo e a chave de chamadas são omitidos, as gravações usam o mesmo servidor local dos áudios de mensagens. Para configurar a URL local apenas para chamadas, defina `VOIP_RECORDINGS_TRANSCRIPTION_URL` com a URL privada. Para desligar a transcrição de chamadas e manter o WAV, defina essa variável com valor vazio e deixe o modelo e a chave de chamadas vazios. [Configuração do whisper.cpp](https://github.com/ggml-org/whisper.cpp/tree/master/examples/server)
 
 ~~~dotenv
 VOIP_RECORDINGS_DIR=/app/private-recordings
 VOIP_RECORDINGS_RETENTION=24h
 VOIP_TRANSCRIPTION_URL=http://whisper:8080/inference
 VOIP_TRANSCRIPTION_LANGUAGE=pt
+VOIP_RECORDINGS_TRANSCRIPTION_LANGUAGE=pt
 ~~~
 
 Você pode rodar a imagem oficial com os modelos montados como arquivos ou empacotar o servidor e os modelos em uma imagem própria. No exemplo abaixo, coloque `ggml-base.bin` e `ggml-silero-v6.2.0.bin` no diretório `models` do servidor e adicione a rede `voip_private` ao serviço Evolution GO, junto com suas redes atuais. No Portainer, use o caminho absoluto do diretório no bind mount. [Modelo Whisper Base](https://huggingface.co/ggerganov/whisper.cpp) · [Modelo de detecção de fala](https://huggingface.co/ggml-org/whisper-vad)
@@ -133,8 +134,8 @@ Exemplo com Groq.
 ~~~dotenv
 VOIP_RECORDINGS_TRANSCRIPTION_URL=https://api.groq.com/openai/v1/audio/transcriptions
 VOIP_RECORDINGS_TRANSCRIPTION_MODEL=whisper-large-v3
-VOIP_TRANSCRIPTION_LANGUAGE=pt
 VOIP_RECORDINGS_TRANSCRIPTION_API_KEY=
+VOIP_RECORDINGS_TRANSCRIPTION_LANGUAGE=pt
 ~~~
 
 Na Groq, também é possível usar `whisper-large-v3-turbo`. Na OpenAI, use `https://api.openai.com/v1/audio/transcriptions` na URL e `whisper-1` como modelo. [Groq](https://console.groq.com/docs/speech-to-text) · [OpenAI](https://developers.openai.com/api/docs/guides/speech-to-text)
@@ -145,7 +146,7 @@ Quando alguém solicita a transcrição de uma chamada, o EvoGo envia o áudio p
 
 Quando o estado informar `recordingAvailable: true`, marque **Gravar esta chamada** no discador ou envie `record: true` em `dial` ou `answer`. Avise o contato antes de gravar. Cada chamada exige uma escolha. Use `recordingStatus` para acompanhar `recording`, `saving`, `ready` ou `partial`. `empty` indica que nenhum áudio foi capturado. `failed` indica uma falha na gravação. Uma gravação guarda até uma hora de áudio.
 
-No Manager, ative o switch antes de tocar em **Ligar** ou **Atender**. Ao encerrar, use **Ouvir**, **Baixar WAV** ou **Gerar transcrição** no painel da gravação. O texto identifica o operador e o contato com os tempos de cada trecho. Ao usar `whisper.cpp`, ative a detecção de voz com `--vad` e `--vad-model` para reduzir transcrições durante pausas.
+No Manager, ative o switch antes de tocar em **Ligar** ou **Atender**. Ao encerrar, abra **Última gravação** no discador para ouvir, baixar o WAV ou gerar a transcrição. O texto identifica o operador e o contato com os tempos de cada trecho. Ao usar `whisper.cpp`, ative a detecção de voz com `--vad` e `--vad-model` para reduzir transcrições durante pausas.
 
 ~~~json
 {"action":"dial","number":"+5511999999999","record":true}
@@ -162,6 +163,8 @@ Use a chave da instância no cabeçalho `apikey`. Considere `/call/pilot/recordi
 | `GET /transcript` | `200` com `idle`, `processing`, `ready` ou `failed` |
 
 O `404` cobre gravações ausentes, pendentes ou de outra instância. As rotas de transcrição retornam `410` quando o WAV já expirou e ainda falta uma transcrição. O `503` ao iniciar a transcrição indica falta de configuração. O `429` indica outro trabalho em processamento. Aguarde e repita o pedido. Para acompanhar, consulte o GET em intervalos de alguns segundos. Para repetir uma falha, envie um novo POST.
+
+Durante a transcrição, um limite de uso retornado pelo provedor mantém o estado em `processing` com `retryAt` no formato RFC 3339. O EvoGo aguarda esse horário e tenta novamente o trecho pendente, preservando os trechos já processados. No Groq, cada envio contém até cinco minutos de áudio de um único canal. Se a espera ultrapassar o prazo de 30 minutos do trabalho, o estado passa para `failed` com `failure: "rate_limit"`.
 
 ~~~json
 {

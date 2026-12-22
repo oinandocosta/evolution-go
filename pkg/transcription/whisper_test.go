@@ -2,13 +2,57 @@ package transcription
 
 import (
 	"bytes"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"reflect"
 	"testing"
+	"time"
 )
+
+func TestWhisperReportsProviderRetryAfter(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Retry-After", "12")
+		w.WriteHeader(http.StatusTooManyRequests)
+	}))
+	defer server.Close()
+	whisper, err := NewWhisper(server.URL, "pt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = whisper.Infer(t.Context(), make([]byte, SampleRate))
+	var limit *RateLimitError
+	if !errors.As(err, &limit) || limit.RetryAfter != 12*time.Second {
+		t.Fatalf("retry-after was discarded: %v", err)
+	}
+	date := time.Now().Add(time.Minute).UTC().Format(http.TimeFormat)
+	if delay := retryAfter(date); delay < 55*time.Second || delay > time.Minute {
+		t.Errorf("retry-after HTTP date yielded %v", delay)
+	}
+	if delay := retryAfter("invalid"); delay != 0 {
+		t.Errorf("invalid retry-after yielded %v", delay)
+	}
+}
+
+func TestGroqRecordingUsesLongerChunks(t *testing.T) {
+	for _, tc := range []struct {
+		endpoint string
+		seconds  int
+	}{
+		{"https://api.groq.com/openai/v1/audio/transcriptions", 300},
+		{"https://api.openai.com/v1/audio/transcriptions", 60},
+	} {
+		whisper, err := NewWhisperWithConfig(WhisperConfig{Endpoint: tc.endpoint, Model: "fixture-model", APIKey: "fixture-key"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := whisper.RecordingChunkSeconds(); got != tc.seconds {
+			t.Errorf("%s chunk has %d seconds, want %d", tc.endpoint, got, tc.seconds)
+		}
+	}
+}
 
 func TestHostedWhisperTranscribesWithSegmentTimes(t *testing.T) {
 	const key = "fixture-key"

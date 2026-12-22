@@ -4783,6 +4783,13 @@ const docTemplate = `{
                 "callId": {
                     "type": "string"
                 },
+                "failure": {
+                    "type": "string"
+                },
+                "retryAt": {
+                    "type": "string",
+                    "format": "date-time"
+                },
                 "segments": {
                     "type": "array",
                     "items": {

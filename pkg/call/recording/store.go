@@ -32,6 +32,7 @@ type Store struct {
 	retention time.Duration
 	mu        sync.Mutex
 	running   string
+	retryAt   time.Time
 }
 
 func New(root string, whisper *transcription.Whisper, retention string) (*Store, error) {

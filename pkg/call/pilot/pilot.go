@@ -17,6 +17,7 @@ import (
 	"github.com/rs/zerolog"
 	"go.mau.fi/whatsmeow"
 	"go.mau.fi/whatsmeow/types"
+	"go.mau.fi/whatsmeow/types/events"
 )
 
 const ticketLifetime = 30 * time.Second
@@ -83,7 +84,7 @@ type binding struct {
 	ctx         context.Context
 	cancel      context.CancelFunc
 	ready       func() bool
-	dial        func(context.Context, string) (voiceCall, error)
+	dial        func(context.Context, string) (voiceCall, types.JID, error)
 	contact     func(context.Context, types.JID, types.JID) callContact
 	ticket      string
 	ticketUntil time.Time
@@ -143,7 +144,17 @@ func (p *Pilot) Attach(instance *instance_model.Instance, wa *whatsmeow.Client) 
 	callLogger := wa.Log.Sub("MeowCallerPilot")
 	sdkLogger := zerolog.New(pilotCallLog{callLogger}).Level(zerolog.InfoLevel)
 	var offerMetadata offerContact
-	offerHandler := wa.AddEventHandler(offerMetadata.observe)
+	callHandler := wa.AddEventHandlerWithSuccessStatus(func(event any) bool {
+		// A reject with reason "enc" can arrive while a 1:1 call is still ringing.
+		// MeowCaller treats every CallReject as final, so filter it before dispatch.
+		if reject, ok := event.(*events.CallReject); ok && reject.Data != nil && reject.GroupJID.IsEmpty() &&
+			reject.Data.AttrGetter().OptionalString("reason") == "enc" {
+			callLogger.Infof("Ignoring non-final WhatsApp call rejection with reason enc")
+			return false
+		}
+		offerMetadata.observe(event)
+		return true
+	})
 	caller := meowcaller.NewClient(wa, meowcaller.WithLogger(sdkLogger))
 	detachSignaling := attachCallerSignaling(ctx, wa)
 	var ringing func(string) bool
@@ -158,22 +169,22 @@ func (p *Pilot) Attach(instance *instance_model.Instance, wa *whatsmeow.Client) 
 		contact: func(ctx context.Context, peer, alternate types.JID) callContact {
 			return lookupCallContact(ctx, wa.Store, peer, alternate)
 		},
-		dial: func(ctx context.Context, number string) (voiceCall, error) {
-			target, err := resolveCallRecipient(ctx, number, wa.IsOnWhatsApp)
+		dial: func(ctx context.Context, number string) (voiceCall, types.JID, error) {
+			target, phone, err := resolveCallRecipient(ctx, number, wa.IsOnWhatsApp)
 			if err != nil {
 				callLogger.Warnf("Outgoing call recipient lookup did not resolve")
-				return nil, err
+				return nil, types.EmptyJID, err
 			}
 			call, err := caller.Call(ctx, target.String())
 			if err != nil {
 				callLogger.Warnf("Outgoing call offer failed")
-				return nil, err
+				return nil, types.EmptyJID, err
 			}
 			outgoing := &outgoingCall{voiceCall: call, ringing: ringing}
 			call.OnPeerAccept(func() { outgoing.accepted.Store(true) })
 			// Late media callbacks can arrive after the phone ends the call.
 			call.OnEnd(func(string) { outgoing.ended.Store(true) })
-			return outgoing, nil
+			return outgoing, phone, nil
 		},
 	}
 	caller.OnIncomingCall(func(call *meowcaller.Call) {
@@ -194,7 +205,7 @@ func (p *Pilot) Attach(instance *instance_model.Instance, wa *whatsmeow.Client) 
 
 	return func() {
 		cancel()
-		wa.RemoveEventHandler(offerHandler)
+		wa.RemoveEventHandler(callHandler)
 		detachSignaling()
 		caller.OnIncomingCall(nil)
 		p.mu.Lock()

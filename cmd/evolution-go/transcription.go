@@ -9,10 +9,9 @@ import (
 )
 
 func configuredTranscription() (messages, calls *transcription.Whisper) {
-	language := os.Getenv("VOIP_TRANSCRIPTION_LANGUAGE")
 	messageConfig := transcription.WhisperConfig{
 		Endpoint: os.Getenv("VOIP_TRANSCRIPTION_URL"),
-		Language: language,
+		Language: strings.TrimSpace(os.Getenv("VOIP_TRANSCRIPTION_LANGUAGE")),
 		Model:    strings.TrimSpace(os.Getenv("VOIP_TRANSCRIPTION_MODEL")),
 		APIKey:   strings.TrimSpace(os.Getenv("VOIP_TRANSCRIPTION_API_KEY")),
 	}
@@ -25,16 +24,22 @@ func configuredTranscription() (messages, calls *transcription.Whisper) {
 	callEndpoint, callEndpointSet := os.LookupEnv("VOIP_RECORDINGS_TRANSCRIPTION_URL")
 	callConfig := transcription.WhisperConfig{
 		Endpoint: callEndpoint,
-		Language: language,
+		Language: strings.TrimSpace(os.Getenv("VOIP_RECORDINGS_TRANSCRIPTION_LANGUAGE")),
 		Model:    strings.TrimSpace(os.Getenv("VOIP_RECORDINGS_TRANSCRIPTION_MODEL")),
 		APIKey:   strings.TrimSpace(os.Getenv("VOIP_RECORDINGS_TRANSCRIPTION_API_KEY")),
 	}
+	if callConfig.Language == "" {
+		callConfig.Language = messageConfig.Language
+	}
 	if !callEndpointSet && callConfig.Model == "" && callConfig.APIKey == "" {
-		// Preserve the shared local transcriber for existing installations.
-		if messageConfig.Model == "" && messageConfig.APIKey == "" {
+		// Existing installations can use the local message endpoint for calls.
+		if messageConfig.Model != "" || messageConfig.APIKey != "" {
+			return messages, nil
+		}
+		if messages == nil || callConfig.Language == messageConfig.Language {
 			return messages, messages
 		}
-		return messages, nil
+		callConfig.Endpoint = messageConfig.Endpoint
 	}
 
 	calls, err = transcription.NewWhisperWithConfig(callConfig)

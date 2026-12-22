@@ -18,11 +18,20 @@ const SampleRate = 16000
 
 var ErrBusy = errors.New("Já existe outra transcrição em processamento. Tente novamente em instantes.")
 
+type RateLimitError struct {
+	RetryAfter time.Duration
+}
+
+func (*RateLimitError) Error() string {
+	return "o transcritor atingiu o limite de uso"
+}
+
 type Whisper struct {
 	url      string
 	language string
 	model    string
 	apiKey   string
+	groq     bool
 	http     *http.Client
 	slot     chan struct{}
 }
@@ -73,6 +82,7 @@ func NewWhisperWithConfig(config WhisperConfig) (*Whisper, error) {
 	transport.Proxy = nil
 	return &Whisper{
 		url: address.String(), language: language, model: model, apiKey: apiKey,
+		groq: model != "" && strings.EqualFold(address.Hostname(), "api.groq.com"),
 		slot: make(chan struct{}, 1),
 		http: &http.Client{
 			Transport: transport,
@@ -91,6 +101,14 @@ func (w *Whisper) Acquire() (func(), error) {
 	default:
 		return nil, ErrBusy
 	}
+}
+
+func (w *Whisper) RecordingChunkSeconds() int {
+	if w.groq {
+		// Five minutes of mono PCM fit within Groq's 25 MB attachment limit.
+		return 5 * 60
+	}
+	return 60
 }
 
 // Infer sends 16 kHz mono signed PCM to the explicitly configured media service.
@@ -143,6 +161,9 @@ func (w *Whisper) Infer(ctx context.Context, pcm []byte) ([]Segment, error) {
 		return nil, err
 	}
 	defer response.Body.Close()
+	if response.StatusCode == http.StatusTooManyRequests {
+		return nil, &RateLimitError{RetryAfter: retryAfter(response.Header.Get("Retry-After"))}
+	}
 	if response.StatusCode != http.StatusOK {
 		return nil, errors.New("o transcritor rejeitou o áudio")
 	}
@@ -173,6 +194,17 @@ func (w *Whisper) Infer(ctx context.Context, pcm []byte) ([]Segment, error) {
 		})
 	}
 	return parts, nil
+}
+
+func retryAfter(value string) time.Duration {
+	value = strings.TrimSpace(value)
+	if delay, err := time.ParseDuration(value + "s"); err == nil {
+		return max(0, delay)
+	}
+	if date, err := http.ParseTime(value); err == nil {
+		return max(0, time.Until(date))
+	}
+	return 0
 }
 
 func WAVHeader(channels uint16, bytes uint32) []byte {

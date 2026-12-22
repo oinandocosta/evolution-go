@@ -8,12 +8,100 @@ import (
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/evolution-foundation/evolution-go/pkg/transcription"
 )
+
+func TestRecordingRetriesOnlyTheRateLimitedChunk(t *testing.T) {
+	type upload struct {
+		sample uint16
+		at     time.Time
+	}
+	uploads := make(chan upload, 8)
+	var contactAttempts atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		file, _, err := r.FormFile("file")
+		if err != nil {
+			t.Error(err)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		defer file.Close()
+		defer r.MultipartForm.RemoveAll()
+		var wav [wavHeaderLen + 2]byte
+		if _, err := io.ReadFull(file, wav[:]); err != nil {
+			t.Error(err)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		sample := binary.LittleEndian.Uint16(wav[wavHeaderLen:])
+		uploads <- upload{sample: sample, at: time.Now()}
+		if sample == 2000 && contactAttempts.Add(1) == 1 {
+			w.Header().Set("Retry-After", "2")
+			w.WriteHeader(http.StatusTooManyRequests)
+			return
+		}
+		_, _ = io.WriteString(w, `{"segments":[{"start":0.01,"end":0.04,"text":"Teste."}]}`)
+	}))
+	defer server.Close()
+	whisper, err := transcription.NewWhisper(server.URL, "pt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := New(t.TempDir(), whisper, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const instanceID, callID = "instance", "call"
+	directory := store.directory(instanceID, callID)
+	if err := os.MkdirAll(directory, 0700); err != nil {
+		t.Fatal(err)
+	}
+	chunkBytes := sampleRate * 4 * whisper.RecordingChunkSeconds()
+	pcm := make([]byte, chunkBytes+2*frameBytes)
+	binary.LittleEndian.PutUint16(pcm, 1000)
+	binary.LittleEndian.PutUint16(pcm[2:], 2000)
+	binary.LittleEndian.PutUint16(pcm[chunkBytes:], 3000)
+	wav := append(transcription.WAVHeader(2, uint32(len(pcm))), pcm...)
+	if err := os.WriteFile(filepath.Join(directory, "audio.wav"), wav, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if result, err := store.Transcript(instanceID, callID, true); err != nil || result.Status != Processing {
+		t.Fatalf("start: %+v (%v)", result, err)
+	}
+	var sawWait bool
+	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+		result, err := store.Transcript(instanceID, callID, false)
+		if err != nil || result.Status == Failed {
+			t.Fatalf("transcription failed: %+v (%v)", result, err)
+		}
+		if result.Status == Processing && result.RetryAt.After(time.Now()) {
+			sawWait = true
+		}
+		if result.Status != Ready {
+			continue
+		}
+		if !sawWait || !result.RetryAt.IsZero() || len(uploads) != 4 || len(result.Segments) != 3 {
+			t.Fatalf("unexpected result after retry: %+v, %d uploads, waiting=%t", result, len(uploads), sawWait)
+		}
+		first, rejected, retried, last := <-uploads, <-uploads, <-uploads, <-uploads
+		if first.sample != 1000 || rejected.sample != 2000 || retried.sample != 2000 || last.sample != 3000 ||
+			retried.at.Sub(rejected.at) < 2*time.Second {
+			t.Fatalf("unexpected retry order or delay: %+v %+v %+v %+v", first, rejected, retried, last)
+		}
+		if result.Segments[0].Speaker != "operator" || result.Segments[1].Speaker != "contact" ||
+			result.Segments[2].StartSeconds != 60.01 {
+			t.Fatalf("call channels or timestamp offset changed: %+v", result)
+		}
+		return
+	}
+	t.Fatal("transcription did not resume after the provider limit")
+}
 
 func TestRecordedChannelsTranscribeSeparately(t *testing.T) {
 	var uploads atomic.Int32

@@ -11,10 +11,40 @@ import (
 	instance_model "github.com/evolution-foundation/evolution-go/pkg/instance/model"
 	"github.com/purpshell/meowcaller"
 	"github.com/purpshell/meowcaller/signaling"
+	"go.mau.fi/whatsmeow"
 	waBinary "go.mau.fi/whatsmeow/binary"
+	"go.mau.fi/whatsmeow/store"
 	"go.mau.fi/whatsmeow/types"
+	"go.mau.fi/whatsmeow/types/events"
 	waLog "go.mau.fi/whatsmeow/util/log"
 )
+
+func TestPilotDistinguishesInterimRejectionFromCallEnd(t *testing.T) {
+	instance := &instance_model.Instance{Id: "test-instance"}
+	client := whatsmeow.NewClient(&store.Device{}, waLog.Noop)
+	pilot := New(instance.Id)
+	t.Cleanup(pilot.Attach(instance, client))
+
+	var delivered []any
+	client.AddEventHandler(func(event any) { delivered = append(delivered, event) })
+	meta := types.BasicCallMeta{CallID: "incoming-call"}
+	interim := &events.CallReject{
+		BasicCallMeta: meta,
+		Data:          &waBinary.Node{Tag: "reject", Attrs: waBinary.Attrs{"reason": "enc"}},
+	}
+	end := &events.CallTerminate{BasicCallMeta: meta, Reason: "rejected_elsewhere"}
+	decline := &events.CallReject{BasicCallMeta: types.BasicCallMeta{CallID: "declined-call"}}
+	dispatch := client.DangerousInternals().DispatchEvent
+	dispatch(interim)
+	if len(delivered) != 0 {
+		t.Fatal("interim signaling reached downstream call handlers")
+	}
+	dispatch(end)
+	dispatch(decline)
+	if len(delivered) != 2 || delivered[0] != end || delivered[1] != decline {
+		t.Fatal("a definitive call end or decline did not reach downstream handlers")
+	}
+}
 
 func TestOutgoingCallShowsRingingBeforePeerAnswersEvenWhenRelayStarts(t *testing.T) {
 	const callID = "outgoing"

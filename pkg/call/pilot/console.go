@@ -25,7 +25,7 @@ var phoneNumber = regexp.MustCompile(`^\+?[1-9][0-9]{1,14}$`)
 type console struct {
 	ctx        context.Context
 	instanceID string
-	dial       func(context.Context, string) (voiceCall, error)
+	dial       func(context.Context, string) (voiceCall, types.JID, error)
 	contact    func(context.Context, types.JID, types.JID) callContact
 	offers     chan incomingOffer
 	report     func(CallReport)
@@ -113,6 +113,15 @@ func (c *console) startAudio(call *consoleCall, record bool) {
 	call.audio = newAudioBridge(call.capture)
 	call.call.Receive(call.audio)
 	call.call.Play(call.audio)
+}
+
+func (c *console) lookupContact(ctx context.Context, peer, alternate types.JID) callContact {
+	if c.contact == nil {
+		return callContact{number: numberForJID(peer)}
+	}
+	lookup, cancel := context.WithTimeout(ctx, 400*time.Millisecond)
+	defer cancel()
+	return c.contact(lookup, peer, alternate)
 }
 
 func (c *consoleCall) ended() bool {
@@ -242,13 +251,11 @@ func (c *console) run(socket *websocket.Conn) {
 		case offer := <-c.offers:
 			if current.ended() && offer.call.State() == meowcaller.CallPhaseRinging {
 				c.reportEnd(current)
-				current = &consoleCall{call: offer.call, direction: "incoming", startedAt: time.Now()}
-				current.number = numberForJID(offer.call.Peer())
-				if c.contact != nil {
-					lookup, stopLookup := context.WithTimeout(ctx, 400*time.Millisecond)
-					contact := c.contact(lookup, offer.call.Peer(), offer.alternate)
-					stopLookup()
-					current.number, current.contactName = contact.number, contact.name
+				startedAt := time.Now()
+				contact := c.lookupContact(ctx, offer.call.Peer(), offer.alternate)
+				current = &consoleCall{
+					call: offer.call, direction: "incoming", startedAt: startedAt,
+					number: contact.number, contactName: contact.name,
 				}
 			}
 		case request := <-commands:
@@ -335,7 +342,7 @@ func (c *console) control(ctx context.Context, current *consoleCall, request com
 		dialCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
 		defer cancel()
 		startedAt := time.Now()
-		call, err := c.dial(dialCtx, number)
+		call, phone, err := c.dial(dialCtx, number)
 		if err != nil {
 			if errors.Is(err, errCallRecipientNotFound) {
 				return nil, errCallRecipientNotFound.Error()
@@ -348,6 +355,7 @@ func (c *console) control(ctx context.Context, current *consoleCall, request com
 		if !current.ended() {
 			c.startAudio(current, request.Record)
 		}
+		current.contactName = c.lookupContact(ctx, call.Peer(), phone).name
 		return current, ""
 	}
 
