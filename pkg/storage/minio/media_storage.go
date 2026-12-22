@@ -19,24 +19,8 @@ type MinioMediaStorage struct {
 	baseURL    string
 }
 
-func setBucketPolicy(client *minio.Client, bucketName string) error {
-	policy := `{
-		"Version": "2012-10-17",
-		"Statement": [
-			{
-				"Effect": "Allow",
-				"Principal": "*",
-				"Action": ["s3:GetObject"],
-				"Resource": ["arn:aws:s3:::` + bucketName + `/*"]
-			}
-		]
-	}`
-
-	return client.SetBucketPolicy(context.Background(), bucketName, policy)
-}
-
 // generateFilePath creates a simple media folder structure
-// Format: evolution-go-medias/{filename}
+// Format: evolution-go-medias/{instanceID}/{filename} for scoped writes
 func generateFilePath(fileName string) string {
 	return fmt.Sprintf("evolution-go-medias/%s", fileName)
 }
@@ -71,14 +55,6 @@ func NewMinioMediaStorage(
 		return nil, fmt.Errorf("failed to create MinIO client: %w", err)
 	}
 
-	// Try to set bucket policy to allow public access (optional for some providers)
-	err = setBucketPolicy(client, bucketName)
-	if err != nil {
-		// Some providers (like Backblaze B2) don't support SetBucketPolicy
-		// Log warning but continue - files can still be accessed via presigned URLs
-		fmt.Printf("Warning: Failed to set bucket policy (provider may not support it): %v\n", err)
-	}
-
 	baseURL := fmt.Sprintf("https://%s/%s", endpoint, bucketName)
 	if !useSSL {
 		baseURL = fmt.Sprintf("http://%s/%s", endpoint, bucketName)
@@ -109,8 +85,6 @@ func (m *MinioMediaStorage) Store(ctx context.Context, data []byte, fileName str
 	if err != nil {
 		return "", fmt.Errorf("failed to generate presigned URL: %w", err)
 	}
-
-	fmt.Println(presignedURL.String())
 
 	return presignedURL.String(), nil
 }
@@ -148,8 +122,6 @@ func (m *MinioMediaStorage) GetURL(ctx context.Context, fileName string) (string
 	if err != nil {
 		return "", fmt.Errorf("failed to generate presigned URL: %w", err)
 	}
-
-	fmt.Println(presignedURL.String())
 
 	return presignedURL.String(), nil
 }

@@ -41,9 +41,24 @@ func getContextInfoFromMessage(message *waE2E.Message) *waE2E.ContextInfo {
 	if document := message.GetDocumentMessage(); document != nil {
 		return document.GetContextInfo()
 	}
+	if document := message.GetDocumentWithCaptionMessage().GetMessage().GetDocumentMessage(); document != nil {
+		return document.GetContextInfo()
+	}
 
 	if video := message.GetVideoMessage(); video != nil {
 		return video.GetContextInfo()
+	}
+	if video := message.GetPtvMessage(); video != nil {
+		return video.GetContextInfo()
+	}
+	if sticker := message.GetStickerMessage(); sticker != nil {
+		return sticker.GetContextInfo()
+	}
+	if sticker := message.GetAudioStickerMessage().GetMessage().GetStickerMessage(); sticker != nil {
+		return sticker.GetContextInfo()
+	}
+	if sticker := message.GetAssociatedChildMessage().GetMessage().GetStickerMessage(); sticker != nil {
+		return sticker.GetContextInfo()
 	}
 
 	return nil

@@ -29,6 +29,20 @@ type VCardStruct struct {
 	Phone        string `json:"phone"`
 }
 
+// StickerMediaMIMEType identifies the original image bytes while keeping the
+// declared MIME for other sticker formats and a WebP fallback for older messages.
+func StickerMediaMIMEType(data []byte, declared string) string {
+	detected := http.DetectContentType(data)
+	switch detected {
+	case "image/webp", "image/png", "image/gif", "image/jpeg":
+		return detected
+	}
+	if declared != "" {
+		return declared
+	}
+	return "image/webp"
+}
+
 func GenerateRandomString(length int) string {
 	characters := "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 	b := make([]byte, length)

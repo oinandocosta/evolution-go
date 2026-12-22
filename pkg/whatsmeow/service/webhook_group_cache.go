@@ -111,3 +111,19 @@ func (mycli *MyClient) groupInfoForWebhook(jid types.JID) *types.GroupInfo {
 	defer cancel()
 	return mycli.webhookGroupInfo.get(ctx, jid, mycli.WAClient.GetGroupInfo)
 }
+
+// Regular messages carry group metadata with the participant count; complete
+// snapshots remain available from group APIs and membership events.
+func groupDataForWebhook(info *types.GroupInfo, includeParticipants bool) interface{} {
+	if includeParticipants {
+		return info
+	}
+	summary := *info
+	if summary.ParticipantCount == 0 {
+		summary.ParticipantCount = len(info.Participants)
+	}
+	return struct {
+		*types.GroupInfo
+		Participants []types.GroupParticipant `json:"Participants,omitempty"`
+	}{GroupInfo: &summary}
+}

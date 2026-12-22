@@ -383,6 +383,12 @@ func (m *messageService) DownloadMedia(data *DownloadMediaStruct, instance *inst
 	document := msg.GetDocumentMessage()
 	video := msg.GetVideoMessage()
 	sticker := msg.GetStickerMessage()
+	if img == nil && audio == nil && document == nil && video == nil && sticker == nil {
+		sticker = msg.GetAudioStickerMessage().GetMessage().GetStickerMessage()
+		if sticker == nil {
+			sticker = msg.GetAssociatedChildMessage().GetMessage().GetStickerMessage()
+		}
+	}
 
 	if img == nil && audio == nil && document == nil && video == nil && sticker == nil {
 		return nil, "", errors.New("invalid media type")
@@ -445,7 +451,7 @@ func (m *messageService) DownloadMedia(data *DownloadMediaStruct, instance *inst
 			msg := fmt.Sprintf("Failed to download sticker %v", err)
 			return nil, "", errors.New(msg)
 		}
-		mimetype = sticker.GetMimetype()
+		mimetype = utils.StickerMediaMIMEType(mediaData, sticker.GetMimetype())
 	}
 
 	dataURL := dataurl.New(mediaData, mimetype)

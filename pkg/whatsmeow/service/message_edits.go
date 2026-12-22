@@ -121,3 +121,21 @@ func setProtocolMessageTypeName(dataMap map[string]interface{}, typeName string)
 	}
 	pm["typeName"] = typeName
 }
+
+// The SDK already unwraps most message envelopes. A candidate must still be
+// validated after the wire envelope has been decrypted/unwrapped.
+func possibleMessageMutation(evt *events.Message) bool {
+	return evt.IsEdit || evt.Message.GetProtocolMessage() != nil ||
+		evt.Message.GetEditedMessage() != nil || evt.Message.GetSecretEncryptedMessage() != nil
+}
+
+func isTargetedMessageMutation(evt *events.Message) bool {
+	if pm := evt.Message.GetProtocolMessage(); pm != nil {
+		return pm.Type != nil && pm.GetKey().GetID() != "" &&
+			(pm.GetType() == waE2E.ProtocolMessage_REVOKE || pm.GetType() == waE2E.ProtocolMessage_MESSAGE_EDIT)
+	}
+	if encrypted := evt.Message.GetSecretEncryptedMessage(); encrypted != nil {
+		return encrypted.GetSecretEncType() == waE2E.SecretEncryptedMessage_MESSAGE_EDIT && encrypted.GetTargetMessageKey().GetID() != ""
+	}
+	return evt.IsEdit && evt.Info.ID != ""
+}

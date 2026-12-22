@@ -150,3 +150,57 @@ func TestConnectSettingsSnapshotAndFailures(t *testing.T) {
 		})
 	}
 }
+
+type advancedSettingsRepositoryStub struct {
+	instance_repository.InstanceRepository
+	updateErr error
+	calls     int
+}
+
+func (s *advancedSettingsRepositoryStub) UpdateAdvancedSettings(string, *instance_model.AdvancedSettings) error {
+	s.calls++
+	return s.updateErr
+}
+
+type advancedSettingsRuntimeStub struct {
+	whatsmeow_service.WhatsmeowService
+	updateErr error
+	calls     int
+}
+
+func (s *advancedSettingsRuntimeStub) UpdateInstanceAdvancedSettings(string) error {
+	s.calls++
+	return s.updateErr
+}
+
+func TestUpdateAdvancedSettingsReportsRuntimeFailure(t *testing.T) {
+	const id = "advanced-settings-fixture"
+	failure := errors.New("synthetic failure")
+	loggers := logger_wrapper.NewLoggerManager(&config.Config{LogDirectory: t.TempDir(), LogMaxSize: 1})
+	t.Cleanup(func() { _ = loggers.GetLogger(id).Close() })
+	for _, tc := range []struct {
+		name              string
+		dbErr, runtimeErr error
+		wantCalls         int
+	}{
+		{"success", nil, nil, 1},
+		{"database", failure, nil, 0},
+		{"runtime", nil, failure, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := &advancedSettingsRepositoryStub{updateErr: tc.dbErr}
+			runtime := &advancedSettingsRuntimeStub{updateErr: tc.runtimeErr}
+			svc := instances{instanceRepository: repo, whatsmeowService: runtime, loggerWrapper: loggers, killChannel: runtimestate.New[string, *runtimestate.StopSignal]()}
+			err := svc.UpdateAdvancedSettings(id, &instance_model.AdvancedSettings{IgnoreGroups: instance_model.BoolPtr(false)})
+			if tc.dbErr == nil && tc.runtimeErr == nil && err != nil {
+				t.Fatal(err)
+			}
+			if (tc.dbErr != nil || tc.runtimeErr != nil) && !errors.Is(err, failure) {
+				t.Fatalf("failure not propagated: %v", err)
+			}
+			if repo.calls != 1 || runtime.calls != tc.wantCalls {
+				t.Fatalf("unexpected calls DB=%d runtime=%d", repo.calls, runtime.calls)
+			}
+		})
+	}
+}

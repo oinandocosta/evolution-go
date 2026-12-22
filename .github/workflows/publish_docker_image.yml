@@ -38,7 +38,7 @@ jobs:
         id: version
         run: |
           version="$(cat VERSION)"
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-nc\.[0-9]+$ ]]
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-nc\.[0-9]+(-rc\.[0-9]+)?$ ]]
           jq -e --arg version "$version" '.version == $version and .image == ("nandocosta/evolution-go:" + $version)' nandocosta/RELEASE.json
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Test public repository guard

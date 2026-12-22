@@ -4,6 +4,19 @@
 
 No menu do Manager, **Documentação** abre o guia VoIP. O **API Tester** permite consultar as rotas HTTP. O piloto oferece chamadas individuais de voz com o WhatsApp e sessões independentes por instância. O Dashboard reúne a situação das instâncias, o histórico e a exportação CSV. [Guia do piloto](MEOWCALLER-PILOT.md) · [API de chamadas](../docs/wiki/guias-api/api-call.md) · [Dashboard](../docs/wiki/guias-api/api-dashboard.md)
 
+## Versão 0.7.3-nc.3-rc.4
+
+A candidata preserva os recursos da RC.3 e inclui melhorias homologadas na operação de grupos, nas respostas a mensagens e no armazenamento de mídia.
+
+- Configurações avançadas sincronizadas com o cliente conectado. A resposta inclui `ignoreGroupsRuntimeApplied`, que indica se o valor persistido já está aplicado.
+- Eventos de edição e exclusão com alvo identificável podem reconciliar mensagens previamente recebidas mesmo após suspender a recepção de grupos. O webhook informa `data.groupReceptionIgnored=true`.
+- Webhooks comuns de mensagens de grupo incluem os metadados e a contagem de participantes. As consultas de grupos continuam retornando os participantes completos.
+- Respostas de texto e mídia aceitam uma prévia limitada da mensagem citada, inclusive em upload multipart. Os webhooks incluem os dados de citação disponíveis.
+- Figurinhas preservam o tipo MIME, os bytes originais, a animação e os dados necessários para download da mídia, inclusive com `WEBHOOK_FILES=false`.
+- Os novos objetos de mídia no MinIO usam chaves por instância e URLs assinadas. A API deixa a política de acesso do bucket sob administração do operador.
+
+As flags `EVENT_IGNORE_GROUP_MUTATIONS=true` e `WEBHOOK_GROUP_PARTICIPANTS=true` permitem preservar os respectivos comportamentos legados. Consulte a [configuração do servidor](../docs/wiki/fundamentos/configuration.md) e a [API de mensagens](../docs/wiki/guias-api/api-messages.md) para detalhes dos contratos e limites.
+
 ## Versão 0.7.3-nc.3-rc.3
 
 A candidata preserva o código da RC.2 e inclui melhorias de grupos, recepção e revogação de mensagens.

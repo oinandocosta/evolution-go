@@ -45,6 +45,7 @@ type InstanceService interface {
 	GetLogs(instanceId string, startDate, endDate time.Time, level string, limit int) ([]logger_wrapper.LogEntry, error)
 	GetAdvancedSettings(instanceId string) (*instance_model.AdvancedSettings, error)
 	UpdateAdvancedSettings(instanceId string, settings *instance_model.AdvancedSettings) error
+	IgnoreGroupsRuntimeApplied(instanceId string, expected bool) *bool
 }
 
 type instances struct {
@@ -856,7 +857,13 @@ func (i instances) GetAdvancedSettings(instanceId string) (*instance_model.Advan
 	return settings, nil
 }
 
+func (i instances) IgnoreGroupsRuntimeApplied(instanceId string, expected bool) *bool {
+	return i.whatsmeowService.IgnoreGroupsRuntimeApplied(instanceId, expected)
+}
+
 func (i instances) UpdateAdvancedSettings(instanceId string, settings *instance_model.AdvancedSettings) error {
+	unlock := i.killChannel.LockKey(instanceId)
+	defer unlock()
 	i.loggerWrapper.GetLogger(instanceId).LogInfo("[%s] Updating advanced settings", instanceId)
 
 	err := i.instanceRepository.UpdateAdvancedSettings(instanceId, settings)
@@ -869,7 +876,7 @@ func (i instances) UpdateAdvancedSettings(instanceId string, settings *instance_
 	err = i.whatsmeowService.UpdateInstanceAdvancedSettings(instanceId)
 	if err != nil {
 		i.loggerWrapper.GetLogger(instanceId).LogWarn("[%s] Error syncing advanced settings to runtime: %v", instanceId, err)
-		// Não falha a operação, apenas loga o warning
+		return err
 	}
 
 	i.loggerWrapper.GetLogger(instanceId).LogInfo("[%s] Advanced settings updated successfully", instanceId)

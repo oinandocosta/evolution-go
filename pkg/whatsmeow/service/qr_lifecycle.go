@@ -287,15 +287,16 @@ func (mycli *MyClient) teardownQRLocked(reason string) {
 // Enqueue under the QR lock so PairSuccess cannot be followed by a late enqueue
 // from this rotation. Existing producers retain their own delivery/retry policy.
 func (mycli *MyClient) sendQREvent(event string, data map[string]interface{}) {
+	instance := mycli.instanceSnapshot()
 	payload, err := json.Marshal(map[string]interface{}{
 		"event": event, "data": data, "instanceToken": mycli.token,
-		"instanceId": mycli.userID, "instanceName": mycli.Instance.Name,
+		"instanceId": mycli.userID, "instanceName": instance.Name,
 	})
 	if err != nil {
 		mycli.loggerWrapper.GetLogger(mycli.userID).LogError("[%s] Failed to marshal QR event: %v", mycli.userID, err)
 		return
 	}
-	mycli.service.CallWebhook(mycli.Instance, strings.ToLower(mycli.userID+"."+event), payload)
+	mycli.service.CallWebhook(instance, strings.ToLower(mycli.userID+"."+event), payload)
 	if mycli.config.AmqpGlobalEnabled || mycli.config.NatsGlobalEnabled {
 		mycli.service.SendToGlobalQueues(event, payload, mycli.userID)
 	}

@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"image"
 	"image/jpeg"
-	"image/png"
 	"io"
 	"mime/multipart"
 	"net/http"
@@ -21,7 +20,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/chai2010/webp"
 	config "github.com/evolution-foundation/evolution-go/pkg/config"
 	instance_model "github.com/evolution-foundation/evolution-go/pkg/instance/model"
 	logger_wrapper "github.com/evolution-foundation/evolution-go/pkg/logger"
@@ -75,8 +73,9 @@ type SendDataStruct struct {
 }
 
 type QuotedStruct struct {
-	MessageID   string `json:"messageId"`
-	Participant string `json:"participant"`
+	MessageID     string                `json:"messageId"`
+	Participant   string                `json:"participant"`
+	QuotedMessage *QuotedMessagePreview `json:"quotedMessage,omitempty"`
 }
 
 type TextStruct struct {
@@ -2450,6 +2449,9 @@ func (s *sendService) SendList(data *ListStruct, instance *instance_model.Instan
 
 func (s *sendService) SendMessage(instance *instance_model.Instance, msg *waE2E.Message, messageType string, data *SendDataStruct) (*MessageSendStruct, error) {
 	s.loggerWrapper.GetLogger(instance.Id).LogInfo("[%s] SendMessage called, type: %s", instance.Id, messageType)
+	if err := data.Quoted.ValidatePreview(); err != nil {
+		return nil, err
+	}
 
 	recipient, err := s.validateAndCheckUserExists(data.Number, data.FormatJid, &data.Quoted.MessageID, &data.Quoted.MessageID, instance)
 	if err != nil {
@@ -2501,128 +2503,61 @@ func (s *sendService) SendMessage(instance *instance_model.Instance, msg *waE2E.
 	isMedia := false
 
 	if data.Quoted.MessageID != "" {
+		contextInfo := data.Quoted.contextInfo()
 		switch messageType {
 		case "ExtendedTextMessage":
-			msg.ExtendedTextMessage.ContextInfo = &waE2E.ContextInfo{
-				StanzaID:      proto.String(data.Quoted.MessageID),
-				Participant:   proto.String(data.Quoted.Participant),
-				QuotedMessage: &waE2E.Message{Conversation: proto.String("")},
-			}
+			msg.ExtendedTextMessage.ContextInfo = contextInfo
 		case "ImageMessage":
-			msg.ImageMessage.ContextInfo = &waE2E.ContextInfo{
-				StanzaID:      proto.String(data.Quoted.MessageID),
-				Participant:   proto.String(data.Quoted.Participant),
-				QuotedMessage: &waE2E.Message{Conversation: proto.String("")},
-			}
+			msg.ImageMessage.ContextInfo = contextInfo
 			isMedia = true
 		case "VideoMessage":
-			msg.VideoMessage.ContextInfo = &waE2E.ContextInfo{
-				StanzaID:      proto.String(data.Quoted.MessageID),
-				Participant:   proto.String(data.Quoted.Participant),
-				QuotedMessage: &waE2E.Message{Conversation: proto.String("")},
-			}
+			msg.VideoMessage.ContextInfo = contextInfo
 			isMedia = true
 		case "PtvMessage":
-			msg.PtvMessage.ContextInfo = &waE2E.ContextInfo{
-				StanzaID:      proto.String(data.Quoted.MessageID),
-				Participant:   proto.String(data.Quoted.Participant),
-				QuotedMessage: &waE2E.Message{Conversation: proto.String("")},
-			}
+			msg.PtvMessage.ContextInfo = contextInfo
 			isMedia = true
 		case "AudioMessage":
-			msg.AudioMessage.ContextInfo = &waE2E.ContextInfo{
-				StanzaID:      proto.String(data.Quoted.MessageID),
-				Participant:   proto.String(data.Quoted.Participant),
-				QuotedMessage: &waE2E.Message{Conversation: proto.String("")},
-			}
+			msg.AudioMessage.ContextInfo = contextInfo
 			isMedia = true
 		case "DocumentMessage":
 			if msg.DocumentMessage != nil {
-				msg.DocumentMessage.ContextInfo = &waE2E.ContextInfo{
-					StanzaID:      proto.String(data.Quoted.MessageID),
-					Participant:   proto.String(data.Quoted.Participant),
-					QuotedMessage: &waE2E.Message{Conversation: proto.String("")},
-				}
+				msg.DocumentMessage.ContextInfo = contextInfo
 			} else if msg.DocumentWithCaptionMessage != nil {
-				msg.DocumentWithCaptionMessage.Message.DocumentMessage.ContextInfo = &waE2E.ContextInfo{
-					StanzaID:      proto.String(data.Quoted.MessageID),
-					Participant:   proto.String(data.Quoted.Participant),
-					QuotedMessage: &waE2E.Message{Conversation: proto.String("")},
-				}
+				msg.DocumentWithCaptionMessage.Message.DocumentMessage.ContextInfo = contextInfo
 			}
 			isMedia = true
 		case "PollCreationMessage":
-			msg.PollCreationMessage.ContextInfo = &waE2E.ContextInfo{
-				StanzaID:      proto.String(data.Quoted.MessageID),
-				Participant:   proto.String(data.Quoted.Participant),
-				QuotedMessage: &waE2E.Message{Conversation: proto.String("")},
-			}
+			msg.PollCreationMessage.ContextInfo = contextInfo
 		case "StickerMessage":
-			msg.StickerMessage.ContextInfo = &waE2E.ContextInfo{
-				StanzaID:      proto.String(data.Quoted.MessageID),
-				Participant:   proto.String(data.Quoted.Participant),
-				QuotedMessage: &waE2E.Message{Conversation: proto.String("")},
-			}
+			msg.StickerMessage.ContextInfo = contextInfo
 			isMedia = true
 		case "LocationMessage":
-			msg.LocationMessage.ContextInfo = &waE2E.ContextInfo{
-				StanzaID:      proto.String(data.Quoted.MessageID),
-				Participant:   proto.String(data.Quoted.Participant),
-				QuotedMessage: &waE2E.Message{Conversation: proto.String("")},
-			}
+			msg.LocationMessage.ContextInfo = contextInfo
 		case "ContactMessage":
-			msg.ContactMessage.ContextInfo = &waE2E.ContextInfo{
-				StanzaID:      proto.String(data.Quoted.MessageID),
-				Participant:   proto.String(data.Quoted.Participant),
-				QuotedMessage: &waE2E.Message{Conversation: proto.String("")},
-			}
+			msg.ContactMessage.ContextInfo = contextInfo
 		case "InteractiveMessage":
 			if msg.InteractiveMessage != nil {
-				msg.InteractiveMessage.ContextInfo = &waE2E.ContextInfo{
-					StanzaID:      proto.String(data.Quoted.MessageID),
-					Participant:   proto.String(data.Quoted.Participant),
-					QuotedMessage: &waE2E.Message{Conversation: proto.String("")},
-				}
+				msg.InteractiveMessage.ContextInfo = contextInfo
 			} else if msg.DocumentWithCaptionMessage != nil &&
 				msg.DocumentWithCaptionMessage.Message != nil &&
 				msg.DocumentWithCaptionMessage.Message.InteractiveMessage != nil {
-				msg.DocumentWithCaptionMessage.Message.InteractiveMessage.ContextInfo = &waE2E.ContextInfo{
-					StanzaID:      proto.String(data.Quoted.MessageID),
-					Participant:   proto.String(data.Quoted.Participant),
-					QuotedMessage: &waE2E.Message{Conversation: proto.String("")},
-				}
+				msg.DocumentWithCaptionMessage.Message.InteractiveMessage.ContextInfo = contextInfo
 			}
 		case "ListMessage":
 			if msg.ListMessage != nil {
-				msg.ListMessage.ContextInfo = &waE2E.ContextInfo{
-					StanzaID:      proto.String(data.Quoted.MessageID),
-					Participant:   proto.String(data.Quoted.Participant),
-					QuotedMessage: &waE2E.Message{Conversation: proto.String("")},
-				}
+				msg.ListMessage.ContextInfo = contextInfo
 			} else if msg.DocumentWithCaptionMessage != nil &&
 				msg.DocumentWithCaptionMessage.Message != nil &&
 				msg.DocumentWithCaptionMessage.Message.ListMessage != nil {
-				msg.DocumentWithCaptionMessage.Message.ListMessage.ContextInfo = &waE2E.ContextInfo{
-					StanzaID:      proto.String(data.Quoted.MessageID),
-					Participant:   proto.String(data.Quoted.Participant),
-					QuotedMessage: &waE2E.Message{Conversation: proto.String("")},
-				}
+				msg.DocumentWithCaptionMessage.Message.ListMessage.ContextInfo = contextInfo
 			}
 		case "ButtonsMessage":
 			if msg.ButtonsMessage != nil {
-				msg.ButtonsMessage.ContextInfo = &waE2E.ContextInfo{
-					StanzaID:      proto.String(data.Quoted.MessageID),
-					Participant:   proto.String(data.Quoted.Participant),
-					QuotedMessage: &waE2E.Message{Conversation: proto.String("")},
-				}
+				msg.ButtonsMessage.ContextInfo = contextInfo
 			} else if msg.DocumentWithCaptionMessage != nil &&
 				msg.DocumentWithCaptionMessage.Message != nil &&
 				msg.DocumentWithCaptionMessage.Message.ButtonsMessage != nil {
-				msg.DocumentWithCaptionMessage.Message.ButtonsMessage.ContextInfo = &waE2E.ContextInfo{
-					StanzaID:      proto.String(data.Quoted.MessageID),
-					Participant:   proto.String(data.Quoted.Participant),
-					QuotedMessage: &waE2E.Message{Conversation: proto.String("")},
-				}
+				msg.DocumentWithCaptionMessage.Message.ButtonsMessage.ContextInfo = contextInfo
 			}
 		default:
 			return nil, fmt.Errorf("invalid messageType: %s", messageType)
@@ -2811,13 +2746,9 @@ func (s *sendService) SendMessage(instance *instance_model.Instance, msg *waE2E.
 	}
 
 	messageSent := &MessageSendStruct{
-		Info:    messageInfo,
-		Message: msg,
-		MessageContextInfo: &waE2E.ContextInfo{
-			StanzaID:      proto.String(data.Quoted.MessageID),
-			Participant:   proto.String(data.Quoted.Participant),
-			QuotedMessage: &waE2E.Message{Conversation: proto.String("")},
-		},
+		Info:               messageInfo,
+		Message:            msg,
+		MessageContextInfo: data.Quoted.contextInfo(),
 	}
 
 	postMap := make(map[string]interface{})
@@ -2863,16 +2794,6 @@ func (s *sendService) SendMessage(instance *instance_model.Instance, msg *waE2E.
 			data, err = client.Download(context.Background(), video)
 		} else if sticker != nil {
 			data, err = client.Download(context.Background(), sticker)
-
-			webpReader := bytes.NewReader(data)
-			img, err := webp.Decode(webpReader)
-			if err == nil {
-				var pngBuffer bytes.Buffer
-				err = png.Encode(&pngBuffer, img)
-				if err == nil {
-					data = pngBuffer.Bytes()
-				}
-			}
 		}
 
 		if err == nil {
@@ -2884,6 +2805,9 @@ func (s *sendService) SendMessage(instance *instance_model.Instance, msg *waE2E.
 
 			encodeData := base64.StdEncoding.EncodeToString(data)
 			messageMap["base64"] = encodeData
+			if sticker != nil {
+				messageMap["mimetype"] = utils.StickerMediaMIMEType(data, sticker.GetMimetype())
+			}
 
 			messageData["Message"] = messageMap
 		}

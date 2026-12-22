@@ -1,5 +1,14 @@
 # Evolution GO - Changelog
 
+## v0.7.3-nc.3-rc.4 — nandocosta
+
+- Synchronize persisted instance settings with the active runtime, use consistent snapshots across events and report group-ignore runtime application.
+- Continue forwarding targeted edit/revoke events for ignored groups by default, flagged for reconciliation of previously received messages. Preserve legacy full suppression through EVENT_IGNORE_GROUP_MUTATIONS=true.
+- Include group metadata and participant counts without repeating whole participant rosters in each message webhook by default. WEBHOOK_GROUP_PARTICIPANTS=true restores the legacy payload.
+- Support bounded quoted-message previews for text and media, including multipart uploads, and expose available quote metadata on incoming messages.
+- Preserve sticker bytes, animation and download metadata, including wrapped stickers and installations with WEBHOOK_FILES=false.
+- Scope new media keys by instance, preserve presigned URL delivery, stop logging signed URLs and stop modifying bucket policies automatically.
+
 ## v0.7.3-nc.3-rc.3 — nandocosta
 
 - Use the WhatsMeow community namespace to recover group profile photos after an unauthorized standard group lookup. Preserve the existing timeout and error contract.

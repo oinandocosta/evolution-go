@@ -23,6 +23,7 @@ type settingsServiceStub struct {
 	getCalls, updateCalls, connectCalls int
 	updated                             *instance_model.AdvancedSettings
 	ignoreGroups                        *bool
+	runtimeApplied                      *bool
 }
 
 func (s *settingsServiceStub) GetInstanceByToken(token string) (*instance_model.Instance, error) {
@@ -48,6 +49,8 @@ func (s *settingsServiceStub) GetAdvancedSettings(id string) (*instance_model.Ad
 		IgnoreStatus: instance_model.BoolPtr(false), MsgRejectCall: &message,
 	}, s.getErr
 }
+
+func (s *settingsServiceStub) IgnoreGroupsRuntimeApplied(string, bool) *bool { return s.runtimeApplied }
 
 func (s *settingsServiceStub) UpdateAdvancedSettings(id string, settings *instance_model.AdvancedSettings) error {
 	s.updateCalls++
@@ -206,7 +209,7 @@ func TestAdvancedSettingsReportsEffectiveGroupIgnore(t *testing.T) {
 		{"ignored_globally", false, true, true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			svc := &settingsServiceStub{ignoreGroups: instance_model.BoolPtr(tt.ignoreInstance)}
+			svc := &settingsServiceStub{ignoreGroups: instance_model.BoolPtr(tt.ignoreInstance), runtimeApplied: instance_model.BoolPtr(tt.ignoreEffective)}
 			router := gin.New()
 			router.Use(auth_middleware.NewMiddleware(nil, svc).Auth)
 			handler := NewInstanceHandler(svc, &config.Config{EventIgnoreGroup: tt.ignoreGlobal})
@@ -228,7 +231,7 @@ func TestAdvancedSettingsReportsEffectiveGroupIgnore(t *testing.T) {
 				if method == http.MethodPut {
 					body = body["settings"].(map[string]interface{})
 				}
-				if body["ignoreGroups"] != tt.ignoreInstance || body["ignoreGroupsGlobal"] != tt.ignoreGlobal || body["ignoreGroupsEffective"] != tt.ignoreEffective {
+				if body["ignoreGroups"] != tt.ignoreInstance || body["ignoreGroupsGlobal"] != tt.ignoreGlobal || body["ignoreGroupsEffective"] != tt.ignoreEffective || body["ignoreGroupsRuntimeApplied"] != tt.ignoreEffective {
 					t.Fatalf("%s returned incorrect settings: %v", method, body)
 				}
 			}

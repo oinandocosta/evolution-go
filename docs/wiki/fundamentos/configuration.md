@@ -213,14 +213,17 @@ CONNECT_ON_STARTUP=false
 
 ### WEBHOOK_FILES
 
-Envia URLs de mídia nos payloads de webhook.
+Inclui mídia nos webhooks (base64 ou URL assinada quando o MinIO está ativo). O padrão é `true`. Integrações que usam `/message/downloadmedia` com os metadados da mensagem podem configurar `WEBHOOK_FILES=false` para evitar downloads duplicados.
 
-- **Tipo**: Boolean
-- **Padrão**: `true`
+A API não altera mais a política do bucket MinIO. Buckets de versões anteriores devem ter políticas de acesso anônimo revisadas antes da atualização. Novos arquivos usam a chave `evolution-go-medias/{instanceId}/{messageId.ext}`. Os caminhos anteriores continuam acessíveis através das URLs já emitidas enquanto válidas e das operações de storage com a chave original.
 
-```env
-WEBHOOK_FILES=true
-```
+### WEBHOOK_GROUP_PARTICIPANTS
+
+O padrão `false` mantém metadados e contagem do grupo nos webhooks de mensagens, sem repetir toda a lista de participantes. As consultas de grupos e eventos de participação continuam oferecendo os dados completos. Consumidores legados podem configurar `WEBHOOK_GROUP_PARTICIPANTS=true`.
+
+### EVENT_IGNORE_GROUP_MUTATIONS
+
+O padrão `false` permite encaminhar edições e exclusões com alvo identificável mesmo quando a recepção de grupos está desativada. O evento traz `data.groupReceptionIgnored=true`. O consumidor deve reconciliar somente mensagens já conhecidas e descartar eventos destinados a mensagens não recebidas anteriormente. `EVENT_IGNORE_GROUP_MUTATIONS=true` preserva o descarte integral de eventos de mensagens para grupos ignorados.
 
 ### QRCODE_MAX_COUNT
 

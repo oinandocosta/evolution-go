@@ -1207,6 +1207,41 @@ Para citar/responder uma mensagem, adicione o objeto `quoted` em qualquer endpoi
 }
 ```
 
+Em `POST /send/text` e `POST /send/media`, envie opcionalmente `quoted.quotedMessage` com os dados de prévia da mensagem original. Use o JID do autor da mensagem original em `participant` (inclusive `@lid`, quando recebido assim). Em grupos, esse campo identifica o participante que enviou a mensagem citada.
+
+```json
+{
+  "number": "120363XXXXXXXXXX@g.us",
+  "text": "Segue minha resposta",
+  "quoted": {
+    "messageId": "3EB0C5A277F7F9B6C599",
+    "participant": "123456789012345@lid",
+    "quotedMessage": {
+      "documentMessage": {
+        "fileName": "manual.pdf",
+        "mimetype": "application/pdf"
+      }
+    }
+  }
+}
+```
+
+Use um único tipo dentro de `quotedMessage`:
+
+| Tipo | Campos disponíveis |
+|------|-------------------|
+| `conversation` | Texto como string |
+| `extendedTextMessage` | `text` |
+| `imageMessage` | `caption`, `mimetype`, `jpegThumbnail` |
+| `audioMessage` | `mimetype`, `seconds`, `ptt` |
+| `videoMessage` | `caption`, `mimetype`, `seconds`, `jpegThumbnail` |
+| `documentMessage` | `caption`, `fileName`, `mimetype`, `jpegThumbnail` |
+| `stickerMessage` | `mimetype`, `isAnimated`, `width`, `height`, `pngThumbnail` |
+
+A prévia aceita até 64 KiB de JSON, com texto ou legenda de até 16 KiB, MIME de até 256 bytes, nome do arquivo de até 1024 bytes e thumbnail JPEG (PNG para figurinha) em base64 de até 16 KiB decodificados e 1024 × 1024 pixels. Chaves de mídia, URLs, conteúdo binário do arquivo e contextos aninhados são rejeitados. Quando a mensagem original estiver indisponível, omita `quotedMessage` e mantenha o vínculo pelo ID e participante.
+
+Para upload multipart em `/send/media`, use `quoted.messageId`, `quoted.participant` e `quoted.quotedMessage` como campos de formulário. O último campo é uma string JSON contendo o objeto de prévia. As mensagens recebidas com citação expõem `data.quoted.stanzaID`, `data.quoted.participant` e, quando presente, `data.quoted.quotedMessage` no webhook.
+
 ### Menções em Grupos
 
 Para mencionar usuários em grupos, use `mentionedJid` ou `mentionAll`:

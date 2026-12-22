@@ -2,13 +2,13 @@
 
 Este fork reúne correções da comunidade e adaptações próprias sobre a [Evolution GO original](https://github.com/evolution-foundation/evolution-go), preservando atribuição, avisos legais e ativação. Não é uma versão oficial da Evolution Foundation.
 
-**A versão candidata `0.7.3-nc.3-rc.3` mantém o piloto VoIP e o Dashboard do Manager e melhora as consultas de fotos e metadados de grupos.** [Notas da versão](nandocosta/README.md#versão-073-nc3-rc3) · [Release no GitHub](https://github.com/oinandocosta/evolution-go/releases/tag/0.7.3-nc.3-rc.3)
+**A versão candidata `0.7.3-nc.3-rc.4` mantém o piloto VoIP e o Dashboard do Manager e melhora a sincronização da recepção de grupos, as respostas com citação, figurinhas e o armazenamento de mídia.** [Notas da versão](nandocosta/README.md#versão-073-nc3-rc4) · [Release no GitHub](https://github.com/oinandocosta/evolution-go/releases/tag/0.7.3-nc.3-rc.4)
 
 ```sh
-docker pull nandocosta/evolution-go:0.7.3-nc.3-rc.3
+docker pull nandocosta/evolution-go:0.7.3-nc.3-rc.4
 ```
 
-- [Imagem versionada e demais tags no Docker Hub](https://hub.docker.com/r/nandocosta/evolution-go/tags?name=0.7.3-nc.3-rc.3).
+- [Imagem versionada e demais tags no Docker Hub](https://hub.docker.com/r/nandocosta/evolution-go/tags?name=0.7.3-nc.3-rc.4).
 - [Notas da distribuição e atualização da imagem](nandocosta/README.md).
 - [Todas as alterações, PRs de origem, testes e limites](nandocosta/TRANSPARENCIA.md).
 - [Preparação e validação ARM64](nandocosta/ARM64.md).

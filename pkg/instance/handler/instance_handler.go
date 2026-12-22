@@ -595,7 +595,7 @@ func (h *instanceHandler) GetLogs(c *gin.Context) {
 
 // GetAdvancedSettings retrieves advanced settings for an instance
 // @Summary Get advanced settings
-// @Description Get advanced settings for the instance authenticated by apikey; the path ID must match that instance. ignoreGroupsGlobal and ignoreGroupsEffective report the server override and effective behavior.
+// @Description Get advanced settings for the instance authenticated by apikey; the path ID must match that instance. ignoreGroupsGlobal and ignoreGroupsEffective report the server override and effective behavior. ignoreGroupsRuntimeApplied is true when applied to the connected client, false on mismatch, or null when offline.
 // @Tags Instance
 // @Produce json
 // @Param instanceId path string true "Instance ID"
@@ -618,12 +618,12 @@ func (h *instanceHandler) GetAdvancedSettings(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, h.effectiveAdvancedSettings(settings))
+	c.JSON(http.StatusOK, h.effectiveAdvancedSettings(instanceId, settings))
 }
 
 // UpdateAdvancedSettings updates advanced settings for an instance
 // @Summary Update advanced settings
-// @Description Partially update the authenticated instance. Omitted or null fields are unchanged; false disables flags and an empty msgRejectCall clears the message. The path ID must match the instance authenticated by apikey. The response includes read-only ignoreGroupsGlobal and ignoreGroupsEffective values.
+// @Description Partially update the authenticated instance. Omitted or null fields are unchanged; false disables flags and an empty msgRejectCall clears the message. The path ID must match the instance authenticated by apikey. The response includes read-only ignoreGroupsGlobal, ignoreGroupsEffective and ignoreGroupsRuntimeApplied values. A runtime update failure returns an error even if settings were persisted.
 // @Tags Instance
 // @Accept json
 // @Produce json
@@ -662,7 +662,7 @@ func (h *instanceHandler) UpdateAdvancedSettings(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{
 		"message":  "Advanced settings updated successfully",
-		"settings": h.effectiveAdvancedSettings(persisted),
+		"settings": h.effectiveAdvancedSettings(instanceId, persisted),
 	})
 }
 
@@ -670,16 +670,22 @@ func (h *instanceHandler) UpdateAdvancedSettings(c *gin.Context) {
 // override separately. These fields are informational, never writable.
 type advancedSettingsResponse struct {
 	*instance_model.AdvancedSettings
-	IgnoreGroupsGlobal    bool `json:"ignoreGroupsGlobal"`
-	IgnoreGroupsEffective bool `json:"ignoreGroupsEffective"`
+	IgnoreGroupsGlobal         bool  `json:"ignoreGroupsGlobal"`
+	IgnoreGroupsEffective      bool  `json:"ignoreGroupsEffective"`
+	IgnoreGroupsRuntimeApplied *bool `json:"ignoreGroupsRuntimeApplied"`
 }
 
-func (h *instanceHandler) effectiveAdvancedSettings(settings *instance_model.AdvancedSettings) advancedSettingsResponse {
+func (h *instanceHandler) effectiveAdvancedSettings(instanceId string, settings *instance_model.AdvancedSettings) advancedSettingsResponse {
 	global := h.config != nil && h.config.EventIgnoreGroup
+	var applied *bool
+	if settings != nil && settings.IgnoreGroups != nil {
+		applied = h.instanceService.IgnoreGroupsRuntimeApplied(instanceId, *settings.IgnoreGroups)
+	}
 	return advancedSettingsResponse{
-		AdvancedSettings:      settings,
-		IgnoreGroupsGlobal:    global,
-		IgnoreGroupsEffective: global || (settings != nil && settings.IgnoreGroups != nil && *settings.IgnoreGroups),
+		AdvancedSettings:           settings,
+		IgnoreGroupsRuntimeApplied: applied,
+		IgnoreGroupsGlobal:         global,
+		IgnoreGroupsEffective:      global || (settings != nil && settings.IgnoreGroups != nil && *settings.IgnoreGroups),
 	}
 }
 

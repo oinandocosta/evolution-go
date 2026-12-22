@@ -2,6 +2,7 @@ package send_handler
 
 import (
 	"encoding/base64"
+	"encoding/json"
 	"io"
 	"net/http"
 	"strconv"
@@ -65,6 +66,10 @@ func (s *sendHandler) SendText(ctx *gin.Context) {
 
 	if data.Text == "" {
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": "message body is required"})
+		return
+	}
+	if err := data.Quoted.ValidatePreview(); err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
@@ -191,6 +196,16 @@ func (s *sendHandler) SendMedia(ctx *gin.Context) {
 		var quoted send_service.QuotedStruct
 		quoted.MessageID = ctx.PostForm("quoted.messageId")
 		quoted.Participant = ctx.PostForm("quoted.participant")
+		if rawPreview := ctx.PostForm("quoted.quotedMessage"); rawPreview != "" {
+			if err := json.Unmarshal([]byte(rawPreview), &quoted.QuotedMessage); err != nil {
+				ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+				return
+			}
+		}
+		if err := quoted.ValidatePreview(); err != nil {
+			ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
 
 		// Get file
 		file, err := ctx.FormFile("file")
@@ -254,6 +269,10 @@ func (s *sendHandler) SendMedia(ctx *gin.Context) {
 
 		if data.Type == "" {
 			ctx.JSON(http.StatusBadRequest, gin.H{"error": "media type is required"})
+			return
+		}
+		if err := data.Quoted.ValidatePreview(); err != nil {
+			ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 			return
 		}
 

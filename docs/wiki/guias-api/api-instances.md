@@ -684,21 +684,25 @@ GET /instance/:instanceId/advanced-settings
 
 ### Headers
 ```
-apikey: SUA-GLOBAL-API-KEY
+apikey: TOKEN-DA-INSTANCIA
 ```
 
 ### Resposta (200)
 ```json
 {
   "rejectCall": false,
-  "msgCall": "Não estou disponível para chamadas",
-  "groupsIgnore": true,
+  "msgRejectCall": "Não estou disponível para chamadas",
+  "ignoreGroups": true,
   "alwaysOnline": false,
   "readMessages": false,
-  "readStatus": false,
-  "syncFullHistory": false
+  "ignoreStatus": false,
+  "ignoreGroupsGlobal": false,
+  "ignoreGroupsEffective": true,
+  "ignoreGroupsRuntimeApplied": true
 }
 ```
+
+`ignoreGroups` é o valor persistido da instância. `ignoreGroupsGlobal` é a configuração global do processo e `ignoreGroupsEffective` é a combinação das duas regras. `ignoreGroupsRuntimeApplied` confirma se o cliente conectado usa o valor persistido: `true` quando aplicado, `false` quando há divergência e `null` quando não há cliente conectado.
 
 ### Atualizar Configurações
 
@@ -709,27 +713,28 @@ PUT /instance/:instanceId/advanced-settings
 ### Headers
 ```
 Content-Type: application/json
-apikey: SUA-GLOBAL-API-KEY
+apikey: TOKEN-DA-INSTANCIA
 ```
 
 ### Body
 ```json
 {
   "rejectCall": true,
-  "msgCall": "Por favor, envie mensagem",
-  "groupsIgnore": false,
+  "msgRejectCall": "Por favor, envie mensagem",
+  "ignoreGroups": false,
   "alwaysOnline": true,
   "readMessages": true,
-  "readStatus": true,
-  "syncFullHistory": false
+  "ignoreStatus": true
 }
 ```
 
+A atualização é parcial: campos omitidos ou nulos não alteram a configuração existente. A resposta contém `message` e `settings` com os valores persistidos e a situação em execução. Uma falha ao sincronizar o cliente conectado retorna erro HTTP; os valores podem já estar persistidos. A consulta permite conferir a aplicação, e o cliente pode repetir a atualização.
+
 ### Exemplo cURL
 ```bash
-curl -X PUT "http://localhost:4000/instance/vendas/advanced-settings" \
+curl -X PUT "http://localhost:4000/instance/SEU-INSTANCE-ID/advanced-settings" \
   -H "Content-Type: application/json" \
-  -H "apikey: SUA-GLOBAL-API-KEY" \
+  -H "apikey: TOKEN-DA-INSTANCIA" \
   -d '{
     "rejectCall": true,
     "alwaysOnline": true

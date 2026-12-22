@@ -32,6 +32,7 @@ type Config struct {
 	WaDebug              string
 	LogType              string
 	WebhookFiles         bool
+	WebhookGroupRoster   bool
 	ConnectOnStartup     bool
 	OsName               string
 	AmqpUrl              string
@@ -61,6 +62,7 @@ type Config struct {
 	NatsGlobalEnabled    bool
 	NatsGlobalEvents     []string
 	EventIgnoreGroup     bool
+	IgnoreGroupMutations bool
 	EventIgnoreStatus    bool
 	QrcodeMaxCount       int
 	CheckUserExists      bool
@@ -353,6 +355,7 @@ func Load() *Config {
 		WaDebug:              waDebug,
 		LogType:              logType,
 		WebhookFiles:         webhookFiles == "true",
+		WebhookGroupRoster:   os.Getenv(config_env.WEBHOOK_GROUP_PARTICIPANTS) == "true",
 		ConnectOnStartup:     connectOnStartup == "true",
 		OsName:               osName,
 		AmqpUrl:              amqpUrl,
@@ -375,6 +378,7 @@ func Load() *Config {
 		ProxyUsername:        proxyUsername,
 		ProxyPassword:        proxyPassword,
 		EventIgnoreGroup:     eventIgnoreGroup == "true",
+		IgnoreGroupMutations: os.Getenv(config_env.EVENT_IGNORE_GROUP_MUTATIONS) == "true",
 		EventIgnoreStatus:    eventIgnoreStatus == "true",
 		QrcodeMaxCount:       qrMaxCount,
 		CheckUserExists:      checkUserExists != "false", // Default true, set to false to disable
