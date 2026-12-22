@@ -49,7 +49,9 @@
     "Record sanitized avatar failure categories and numeric IQ status without phones, URLs, tokens or raw upstream errors",
     "Apply the official 60-second auth store upgrade deadline and one SQLite auth connection through the existing shared service holder",
     "Recover community parent profile photos through the WhatsMeow community IQ namespace on unauthorized group avatar lookups; preserve the original status if unavailable",
-    "Reuse group metadata snapshots for message webhooks with bounded concurrency, TTL, size and invalidation on group events"
+    "Reuse group metadata snapshots for message webhooks with bounded storage, TTL, per-group request coalescing and invalidation on group events",
+    "Report the server group-ignore override and effective state separately from persisted instance settings",
+    "Return the actual WhatsApp send timestamp for group and individual message revocation"
   ],
   "paired_account_validation": "pending",
   "production_deployed": false,

@@ -4,6 +4,8 @@
 
 - Use the WhatsMeow community namespace to recover group profile photos after an unauthorized standard group lookup. Preserve the existing timeout and error contract.
 - Cache group metadata for message webhooks with bounded per-session storage and concurrent request coalescing. Invalidate snapshots on group update and join events.
+- Expose global and effective group-ignore settings as read-only advanced settings response fields.
+- Return the actual WhatsApp timestamp when revoking a message.
 - Preserve the runtime source used by the previously published 0.7.3-nc.3-rc.2 image.
 
 ## v0.7.3

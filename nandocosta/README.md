@@ -6,10 +6,12 @@ No menu do Manager, **Documentação** abre o guia VoIP. O **API Tester** permit
 
 ## Versão 0.7.3-nc.3-rc.3
 
-A candidata preserva o código da RC.2 e acrescenta duas melhorias de grupos.
+A candidata preserva o código da RC.2 e inclui melhorias de grupos, recepção e revogação de mensagens.
 
 - Consulta de foto de comunidades pela configuração oficial `IsCommunity` do WhatsMeow quando a consulta comum de grupo retorna foto não autorizada. Mantém o mesmo prazo de consulta e o código de erro original caso a foto continue indisponível.
 - Cache de metadados de grupos para webhooks de mensagens, limitado a 64 grupos por conexão, com prazo de 30 segundos, reaproveitamento de consultas simultâneas e invalidação nos eventos de alteração ou entrada em grupo. Não armazena falhas.
+- `GET` e `PUT /instance/:instanceId/advanced-settings` informam o bloqueio global e a regra efetiva de recepção de grupos em `ignoreGroupsGlobal` e `ignoreGroupsEffective`, separadamente da configuração salva na instância.
+- A revogação de mensagens retorna o horário confirmado pelo WhatsApp, inclusive para exclusões em grupos.
 
 Os contratos de autenticação, o schema e a configuração da Evolution GO permanecem os da RC.2. A sincronização dos nomes da agenda continua usando o endpoint existente `/user/contacts`.
 

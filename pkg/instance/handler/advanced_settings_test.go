@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/evolution-foundation/evolution-go/pkg/config"
 	instance_model "github.com/evolution-foundation/evolution-go/pkg/instance/model"
 	instance_service "github.com/evolution-foundation/evolution-go/pkg/instance/service"
 	auth_middleware "github.com/evolution-foundation/evolution-go/pkg/middleware"
@@ -21,6 +22,7 @@ type settingsServiceStub struct {
 	getErr, updateErr, connectErr       error
 	getCalls, updateCalls, connectCalls int
 	updated                             *instance_model.AdvancedSettings
+	ignoreGroups                        *bool
 }
 
 func (s *settingsServiceStub) GetInstanceByToken(token string) (*instance_model.Instance, error) {
@@ -36,9 +38,13 @@ func (s *settingsServiceStub) GetAdvancedSettings(id string) (*instance_model.Ad
 		return nil, errors.New("unexpected instance")
 	}
 	message := "busy"
+	ignoreGroups := s.ignoreGroups
+	if ignoreGroups == nil {
+		ignoreGroups = instance_model.BoolPtr(true)
+	}
 	return &instance_model.AdvancedSettings{
 		AlwaysOnline: instance_model.BoolPtr(true), RejectCall: instance_model.BoolPtr(true),
-		ReadMessages: instance_model.BoolPtr(false), IgnoreGroups: instance_model.BoolPtr(true),
+		ReadMessages: instance_model.BoolPtr(false), IgnoreGroups: ignoreGroups,
 		IgnoreStatus: instance_model.BoolPtr(false), MsgRejectCall: &message,
 	}, s.getErr
 }
@@ -183,6 +189,48 @@ func TestGetAdvancedSettingsResponses(t *testing.T) {
 			settingsTestRouter(svc).ServeHTTP(response, req)
 			if response.Code != tt.status || svc.getCalls != 1 || svc.updateCalls != 0 || strings.Contains(response.Body.String(), "private database") {
 				t.Fatalf("status=%d body=%s", response.Code, response.Body)
+			}
+		})
+	}
+}
+
+func TestAdvancedSettingsReportsEffectiveGroupIgnore(t *testing.T) {
+	for _, tt := range []struct {
+		name            string
+		ignoreInstance  bool
+		ignoreGlobal    bool
+		ignoreEffective bool
+	}{
+		{"allowed", false, false, false},
+		{"ignored_by_instance", true, false, true},
+		{"ignored_globally", false, true, true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			svc := &settingsServiceStub{ignoreGroups: instance_model.BoolPtr(tt.ignoreInstance)}
+			router := gin.New()
+			router.Use(auth_middleware.NewMiddleware(nil, svc).Auth)
+			handler := NewInstanceHandler(svc, &config.Config{EventIgnoreGroup: tt.ignoreGlobal})
+			router.GET("/instance/:instanceId/advanced-settings", handler.GetAdvancedSettings)
+			router.PUT("/instance/:instanceId/advanced-settings", handler.UpdateAdvancedSettings)
+			for _, method := range []string{http.MethodGet, http.MethodPut} {
+				req := httptest.NewRequest(method, "/instance/"+settingsInstanceID+"/advanced-settings", strings.NewReader("{}"))
+				req.Header.Set("apikey", "instance-token")
+				req.Header.Set("Content-Type", "application/json")
+				response := httptest.NewRecorder()
+				router.ServeHTTP(response, req)
+				if response.Code != 200 {
+					t.Fatal(response.Body.String())
+				}
+				var body map[string]interface{}
+				if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
+					t.Fatal(err)
+				}
+				if method == http.MethodPut {
+					body = body["settings"].(map[string]interface{})
+				}
+				if body["ignoreGroups"] != tt.ignoreInstance || body["ignoreGroupsGlobal"] != tt.ignoreGlobal || body["ignoreGroupsEffective"] != tt.ignoreEffective {
+					t.Fatalf("%s returned incorrect settings: %v", method, body)
+				}
 			}
 		})
 	}

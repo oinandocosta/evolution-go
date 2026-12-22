@@ -484,7 +484,6 @@ func (m *messageService) DeleteMessageEveryone(data *MessageStruct, instance *in
 	if err != nil {
 		return "", "", err
 	}
-	var ts time.Time
 	m.loggerWrapper.GetLogger(instance.Id).LogInfo("Revoking message %s from %s", data.MessageID, recipient)
 
 	resp, err := client.SendMessage(
@@ -496,9 +495,7 @@ func (m *messageService) DeleteMessageEveryone(data *MessageStruct, instance *in
 		return "", "", err
 	}
 
-	response := resp.ID
-
-	return response, ts.String(), nil
+	return resp.ID, resp.Timestamp.String(), nil
 }
 
 func revokeParticipant(chat types.JID, participant string) (types.JID, error) {
