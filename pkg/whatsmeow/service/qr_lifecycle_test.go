@@ -167,6 +167,7 @@ func newQRTestClient(t *testing.T) (*MyClient, *qrTestRepository, *qrTestEvents)
 		if !stop.Wait(3 * time.Second) {
 			t.Error("disposable QR generation did not stop")
 		}
+		_ = client.loggerWrapper.GetLogger(client.userID).Close()
 	})
 	return client, repository, sink
 }

@@ -80,6 +80,22 @@ func queryAvatar(ctx context.Context, client profilePictureClient, lids store.LI
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
 	}
+	if jid.Server == types.GroupServer && errors.Is(err, whatsmeow.ErrProfilePictureUnauthorized) {
+		// Community parents use a different WhatsApp IQ namespace, even though
+		// their JID has the same server as an ordinary group.
+		communityPic, communityErr := client.GetProfilePictureInfo(ctx, jid, &whatsmeow.GetProfilePictureParams{Preview: preview, IsCommunity: true})
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		if errors.Is(communityErr, ErrAvatarSessionUnavailable) || errors.Is(communityErr, context.Canceled) || errors.Is(communityErr, context.DeadlineExceeded) {
+			return nil, communityErr
+		}
+		if communityErr == nil && communityPic != nil && strings.TrimSpace(communityPic.URL) != "" {
+			return communityPic, nil
+		}
+		// Preserve the original authorization error if the alternate query
+		// cannot retrieve a photo for this group.
+	}
 	if err != nil {
 		return nil, fmt.Errorf("get profile picture: %w", err)
 	}

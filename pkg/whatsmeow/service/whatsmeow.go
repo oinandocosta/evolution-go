@@ -133,6 +133,7 @@ type MyClient struct {
 	stopSignal         *runtimestate.StopSignal
 	userInfoCache      *cache.Cache
 	config             *config.Config
+	webhookGroupInfo   webhookGroupInfoCache
 	historySyncID      int32
 	rabbitmqProducer   producer_interfaces.Producer
 	webhookProducer    producer_interfaces.Producer
@@ -1573,8 +1574,7 @@ func (mycli *MyClient) myEventHandler(rawEvt interface{}) {
 		// Failed edits must reach consumers without querying an unavailable
 		// session for optional group metadata.
 		if isGroup && !decryptFailed && mycli.WAClient != nil && mycli.WAClient.Store != nil {
-			groupData, err := mycli.WAClient.GetGroupInfo(context.Background(), evt.Info.Chat)
-			if err == nil {
+			if groupData := mycli.groupInfoForWebhook(evt.Info.Chat); groupData != nil {
 				dataMap["groupData"] = groupData
 			}
 		}
@@ -2023,9 +2023,11 @@ func (mycli *MyClient) myEventHandler(rawEvt interface{}) {
 	case *events.IdentityChange:
 		doWebhook = false
 	case *events.GroupInfo:
+		mycli.webhookGroupInfo.invalidate(evt.JID)
 		doWebhook = true
 		postMap["event"] = "GroupInfo"
 	case *events.JoinedGroup:
+		mycli.webhookGroupInfo.invalidate(evt.JID)
 		doWebhook = true
 		postMap["event"] = "JoinedGroup"
 	case *events.NewsletterJoin:

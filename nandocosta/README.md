@@ -4,6 +4,15 @@
 
 No menu do Manager, **Documentação** abre o guia VoIP. O **API Tester** permite consultar as rotas HTTP. O piloto oferece chamadas individuais de voz com o WhatsApp e sessões independentes por instância. O Dashboard reúne a situação das instâncias, o histórico e a exportação CSV. [Guia do piloto](MEOWCALLER-PILOT.md) · [API de chamadas](../docs/wiki/guias-api/api-call.md) · [Dashboard](../docs/wiki/guias-api/api-dashboard.md)
 
+## Versão 0.7.3-nc.3-rc.3
+
+A candidata preserva o código da RC.2 e acrescenta duas melhorias de grupos.
+
+- Consulta de foto de comunidades pela configuração oficial `IsCommunity` do WhatsMeow quando a consulta comum de grupo retorna foto não autorizada. Mantém o mesmo prazo de consulta e o código de erro original caso a foto continue indisponível.
+- Cache de metadados de grupos para webhooks de mensagens, limitado a 64 grupos por conexão, com prazo de 30 segundos, reaproveitamento de consultas simultâneas e invalidação nos eventos de alteração ou entrada em grupo. Não armazena falhas.
+
+Os contratos de autenticação, o schema e a configuração da Evolution GO permanecem os da RC.2. A sincronização dos nomes da agenda continua usando o endpoint existente `/user/contacts`.
+
 ## Versão 0.7.3-nc.2
 
 O Manager inclui discador por instância, áudio bidirecional, toque, controle de microfone, contato e duração. Aplicativos externos podem usar o discador JavaScript ou controlar o próprio fluxo de atendimento com o gateway de chamadas. [Discador externo](../docs/wiki/guias-api/discador-externo.md)

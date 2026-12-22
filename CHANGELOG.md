@@ -1,5 +1,11 @@
 # Evolution GO - Changelog
 
+## v0.7.3-nc.3-rc.3 — nandocosta
+
+- Use the WhatsMeow community namespace to recover group profile photos after an unauthorized standard group lookup. Preserve the existing timeout and error contract.
+- Cache group metadata for message webhooks with bounded per-session storage and concurrent request coalescing. Invalidate snapshots on group update and join events.
+- Preserve the runtime source used by the previously published 0.7.3-nc.3-rc.2 image.
+
 ## v0.7.3
 
 **Docker:** `evoapicloud/evolution-go:0.7.3`

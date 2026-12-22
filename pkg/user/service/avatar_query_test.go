@@ -72,7 +72,7 @@ func TestAvatarQueryCanonicalJIDsAndParams(t *testing.T) {
 					if gotDeadline, ok := gotCtx.Deadline(); !ok || !gotDeadline.Equal(deadline) {
 						t.Fatal("photo IQ reset request deadline")
 					}
-					if jid.String() != tc.want || params.Preview != preview || params.ExistingID != "" {
+					if jid.String() != tc.want || params.Preview != preview || params.ExistingID != "" || params.IsCommunity {
 						t.Fatalf("IQ = %s %+v", jid, params)
 					}
 					return wantPicture, nil
@@ -84,6 +84,51 @@ func TestAvatarQueryCanonicalJIDsAndParams(t *testing.T) {
 				}
 				if err != nil || pic != wantPicture || calls != 1 || lookups != wantLookups {
 					t.Fatalf("result = %+v %v calls=%d lookups=%d", pic, err, calls, lookups)
+				}
+			})
+		}
+	}
+}
+
+func TestAvatarQueryCommunityFallback(t *testing.T) {
+	group := types.NewJID("120363000000000001", types.GroupServer)
+	picture := &types.ProfilePictureInfo{URL: "https://example.test/community-photo", ID: "community-photo"}
+	for _, tc := range []struct {
+		name         string
+		firstErr     error
+		communityPic *types.ProfilePictureInfo
+		communityErr error
+		wantPic      *types.ProfilePictureInfo
+		wantErr      error
+		wantCalls    int
+	}{
+		{"community with photo", whatsmeow.ErrProfilePictureUnauthorized, picture, nil, picture, nil, 2},
+		{"ordinary group without access", whatsmeow.ErrProfilePictureUnauthorized, nil, whatsmeow.ErrProfilePictureUnauthorized, nil, whatsmeow.ErrProfilePictureUnauthorized, 2},
+		{"community without photo", whatsmeow.ErrProfilePictureUnauthorized, nil, whatsmeow.ErrProfilePictureNotSet, nil, whatsmeow.ErrProfilePictureUnauthorized, 2},
+		{"community missing URL", whatsmeow.ErrProfilePictureUnauthorized, &types.ProfilePictureInfo{URL: " "}, nil, nil, whatsmeow.ErrProfilePictureUnauthorized, 2},
+		{"community replaced session", whatsmeow.ErrProfilePictureUnauthorized, nil, ErrAvatarSessionUnavailable, nil, ErrAvatarSessionUnavailable, 2},
+		{"ordinary group without photo", whatsmeow.ErrProfilePictureNotSet, nil, nil, nil, whatsmeow.ErrProfilePictureNotSet, 1},
+		{"ordinary group rate limit", whatsmeow.ErrIQRateOverLimit, nil, nil, nil, whatsmeow.ErrIQRateOverLimit, 1},
+		{"ordinary group timeout", whatsmeow.ErrIQTimedOut, nil, nil, nil, whatsmeow.ErrIQTimedOut, 1},
+	} {
+		for _, preview := range []bool{false, true} {
+			t.Run(tc.name+map[bool]string{false: "/full", true: "/preview"}[preview], func(t *testing.T) {
+				ctx, cancel := context.WithTimeout(context.Background(), avatarRequestTimeout)
+				defer cancel()
+				calls := 0
+				client := avatarPictureFake{query: func(gotCtx context.Context, jid types.JID, params *whatsmeow.GetProfilePictureParams) (*types.ProfilePictureInfo, error) {
+					calls++
+					if gotCtx != ctx || jid != group || params.Preview != preview || params.ExistingID != "" || params.IsCommunity != (calls > 1) {
+						t.Fatalf("IQ %d = %s %+v", calls, jid, params)
+					}
+					if calls == 1 {
+						return nil, tc.firstErr
+					}
+					return tc.communityPic, tc.communityErr
+				}}
+				pic, err := queryAvatar(ctx, client, nil, group, preview)
+				if pic != tc.wantPic || !errors.Is(err, tc.wantErr) || calls != tc.wantCalls {
+					t.Fatalf("result = %+v %v, calls=%d", pic, err, calls)
 				}
 			})
 		}

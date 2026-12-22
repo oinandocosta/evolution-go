@@ -1,6 +1,6 @@
 {
-  "version": "0.7.3-nc.2",
-  "image": "nandocosta/evolution-go:0.7.3-nc.2",
+  "version": "0.7.3-nc.3-rc.3",
+  "image": "nandocosta/evolution-go:0.7.3-nc.3-rc.3",
   "visibility": "public",
   "upstream": "https://github.com/evolution-foundation/evolution-go",
   "base_commit": "9337afc47e10b86cc896a6f432240e40fee95dd1",
@@ -47,28 +47,38 @@
     "Rotate ADV secrets on the current QR worker without logout, generation replacement or QR count exhaustion",
     "Distinguish missing profile pictures (404) and WhatsApp-denied queries (403) from real query failures (500) with stable public codes",
     "Record sanitized avatar failure categories and numeric IQ status without phones, URLs, tokens or raw upstream errors",
-    "Apply the official 60-second auth store upgrade deadline and one SQLite auth connection through the existing shared service holder"
+    "Apply the official 60-second auth store upgrade deadline and one SQLite auth connection through the existing shared service holder",
+    "Recover community parent profile photos through the WhatsMeow community IQ namespace on unauthorized group avatar lookups; preserve the original status if unavailable",
+    "Reuse group metadata snapshots for message webhooks with bounded concurrency, TTL, size and invalidation on group events"
   ],
   "paired_account_validation": "pending",
   "production_deployed": false,
-  "previous_release": "0.7.3-nc.1",
+  "previous_release": "0.7.3-nc.3-rc.2",
   "partial_prs": {
     "166": {
       "commit": "78033119555249563e9de0fa0f92b43424f386d8",
-      "included": ["Preserve existing WebP sticker bytes and animation metadata with a bounded download and container checks"]
+      "included": [
+        "Preserve existing WebP sticker bytes and animation metadata with a bounded download and container checks"
+      ]
     },
     "180": {
       "commit": "7199e0f2835db3678879dd9193d042db004935c9",
-      "included": ["Array-aware group participant validation while retaining the existing group JID check"]
+      "included": [
+        "Array-aware group participant validation while retaining the existing group JID check"
+      ]
     },
     "191": {
       "commit": "f58565c217aa2b2ecaa52feca1ed1905fab5c758",
-      "included": ["Use the companion device destination for outbound direct messages and preserve group and incoming chat routing"],
+      "included": [
+        "Use the companion device destination for outbound direct messages and preserve group and incoming chat routing"
+      ],
       "adaptation": "Decrypt edits using the original event, then normalize the chat on a copy for dispatch"
     },
     "252": {
       "commit": "a774227f43cdd6f15c489fd1dec63eda68c8bd7c",
-      "included": ["Allow an optional participant JID for group administrator revocations"],
+      "included": [
+        "Allow an optional participant JID for group administrator revocations"
+      ],
       "adaptation": "Validate the participant JID and preserve the existing own-message revoke contract"
     },
     "237": {
